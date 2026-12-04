@@ -1,0 +1,112 @@
+@php
+    $result = $this->result;
+    $tone = match ($result['result'] ?? null) {
+        'valid' => $result['repeat'] ? 'warn' : 'ok',
+        null => null,
+        default => 'bad',
+    };
+@endphp
+
+<x-filament-panels::page>
+    <style>
+        .mc { --mc-border: var(--gray-200); --mc-muted: var(--gray-500); --mc-surface: #fff; --mc-strong: var(--gray-950); max-width: 40rem; }
+        html.dark .mc { --mc-border: rgba(255, 255, 255, 0.1); --mc-muted: var(--gray-400); --mc-surface: var(--gray-900); --mc-strong: #fff; }
+        .mc__panel { background: var(--mc-surface); border: 1px solid var(--mc-border); border-radius: 0.75rem; padding: 1.25rem; margin-bottom: 1rem; }
+        .mc__row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+        .mc__row form { flex: 1 1 14rem; display: flex; gap: 0.5rem; }
+        .mc__input { flex: 1; min-width: 0; border: 1px solid var(--mc-border); border-radius: 0.5rem; padding: 0.5rem 0.75rem; background: transparent; color: var(--mc-strong); font-family: ui-monospace, monospace; }
+        .mc__video { width: 100%; border-radius: 0.75rem; margin-top: 1rem; background: #000; aspect-ratio: 4 / 3; object-fit: cover; }
+        .mc__hint { font-size: 0.8125rem; color: var(--mc-muted); margin-top: 0.75rem; }
+        .mc__result { border-radius: 1rem; padding: 1.5rem; color: #fff; }
+        .mc__result--ok { background: #059669; }
+        .mc__result--warn { background: #d97706; }
+        .mc__result--bad { background: #dc2626; }
+        .mc__verdict { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+        .mc__name { font-size: 1.5rem; font-weight: 700; margin-top: 0.75rem; }
+        .mc__meta { margin-top: 0.25rem; opacity: 0.9; }
+        .mc__message { margin-top: 0.75rem; font-size: 0.9375rem; }
+    </style>
+
+    <div class="mc"
+         x-data="{
+            supported: 'BarcodeDetector' in window,
+            scanning: false,
+            stream: null,
+            async start() {
+                try {
+                    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+                } catch (e) {
+                    this.supported = false
+                    return
+                }
+                this.scanning = true
+                await this.$nextTick()
+                this.$refs.video.srcObject = this.stream
+                await this.$refs.video.play()
+                const detector = new BarcodeDetector({ formats: ['qr_code'] })
+                const loop = async () => {
+                    if (! this.scanning) return
+                    try {
+                        const codes = await detector.detect(this.$refs.video)
+                        if (codes.length) {
+                            {{-- One result at a time: pause until it's been read. --}}
+                            this.scanning = false
+                            await $wire.set('code', codes[0].rawValue)
+                            await $wire.check()
+                            setTimeout(() => { if (this.stream) { this.scanning = true; loop() } }, 2500)
+                            return
+                        }
+                    } catch (e) {}
+                    requestAnimationFrame(loop)
+                }
+                loop()
+            },
+            stop() {
+                this.scanning = false
+                this.stream?.getTracks().forEach((track) => track.stop())
+                this.stream = null
+            },
+         }"
+         x-on:livewire:navigating.window="stop()">
+        <section class="mc__panel">
+            <div class="mc__row">
+                <template x-if="supported">
+                    <div>
+                        <x-filament::button icon="heroicon-m-camera" x-show="! stream" x-on:click="start()">Scan with camera</x-filament::button>
+                        <x-filament::button color="gray" icon="heroicon-m-stop" x-show="stream" x-on:click="stop()">Stop camera</x-filament::button>
+                    </div>
+                </template>
+                <form wire:submit="check">
+                    <input class="mc__input" type="text" wire:model="code" placeholder="HAVEN1:..." autocomplete="off" autofocus aria-label="Card code">
+                    <x-filament::button type="submit" color="gray">Check</x-filament::button>
+                </form>
+            </div>
+            <video class="mc__video" x-ref="video" x-show="stream" playsinline muted></video>
+            <p class="mc__hint" x-show="! supported">This browser can't read QR codes with the camera (iPhone Safari, Firefox). Use a handheld scanner, or Chrome on Android.</p>
+        </section>
+
+        @if ($result)
+            <section @class(['mc__result', "mc__result--{$tone}"]) role="status" wire:key="result-{{ $this->checkedCount }}">
+                <div class="mc__verdict">
+                    @switch($result['result'])
+                        @case('valid') {{ $result['repeat'] ? 'Valid - scanned before' : 'Valid member' }} @break
+                        @case('expired') Code expired @break
+                        @case('inactive') Not an active member @break
+                        @default Not a member card
+                    @endswitch
+                </div>
+                @if ($result['member'])
+                    <div class="mc__name">{{ $result['member']['name'] }}</div>
+                    <div class="mc__meta">
+                        #{{ $result['member']['member_number'] }}
+                        @if ($result['member']['member_type']) · {{ $result['member']['member_type'] }} @endif
+                        · {{ $result['member']['has_voting_rights'] ? 'Can vote' : 'No voting rights' }}
+                    </div>
+                @endif
+                <div class="mc__message">
+                    {{ $result['repeat'] ? 'This exact code was already scanned in the last few minutes. Fine at a second door; at the same door, ask to see the card live.' : $result['message'] }}
+                </div>
+            </section>
+        @endif
+    </div>
+</x-filament-panels::page>

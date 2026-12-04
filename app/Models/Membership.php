@@ -32,7 +32,12 @@ class Membership extends Model
         'notes',
     ];
 
+    protected $hidden = ['card_secret'];
+
     protected $casts = [
+        'card_secret' => 'encrypted',
+        'member_number' => 'integer',
+        'google_wallet_issued_at' => 'datetime',
         'status' => MembershipStatus::class,
         'joined_at' => 'date',
         'ended_at' => 'date',
@@ -40,6 +45,11 @@ class Membership extends Model
         'identity_verified_at' => 'datetime',
         'documents_accepted_at' => 'datetime',
     ];
+
+    protected function auditExcept(): array
+    {
+        return ['updated_at', 'card_secret'];
+    }
 
     /**
      * Members fill in their own details; the board checks them against an

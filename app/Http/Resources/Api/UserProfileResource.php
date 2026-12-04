@@ -50,6 +50,12 @@ class UserProfileResource extends JsonResource
              */
             'membership' => $this->currentMembership ? [
                 'status' => $this->currentMembership->status->value,
+                /**
+                 * Given when the membership first becomes active.
+                 *
+                 * @example 42
+                 */
+                'member_number' => $this->currentMembership->member_number,
                 'identity_verified' => $this->currentMembership->identity_verified_at !== null,
                 'documents_accepted' => $this->currentMembership->documents_accepted_at !== null,
                 'is_beneficiary' => (bool) $this->currentMembership->memberType?->is_beneficiary,

@@ -6,6 +6,10 @@ use App\Http\Controllers\Api\Board\BoardIndexController;
 use App\Http\Controllers\Api\Faq\FaqIndexController;
 use App\Http\Controllers\Api\Health\HealthShowController;
 use App\Http\Controllers\Api\Media\MediaShowController;
+use App\Http\Controllers\Api\MemberCard\GoogleWalletSaveController;
+use App\Http\Controllers\Api\MemberCard\MemberCardCheckController;
+use App\Http\Controllers\Api\MemberCard\MemberCardResetController;
+use App\Http\Controllers\Api\MemberCard\MemberCardShowController;
 use App\Http\Controllers\Api\PrivacyPolicy\PrivacyPolicyAcceptController;
 use App\Http\Controllers\Api\PrivacyPolicy\PrivacyPolicyShowController;
 use App\Http\Controllers\Api\Reservation\MissedPhotosAcknowledgeController;
@@ -86,6 +90,16 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
             ->middleware('throttle:reservation-reads');
         Route::post('/user/membership-application', MembershipApplicationController::class)->name('user.membership-application.store')
             ->middleware('throttle:reservation-writes');
+
+        // Beneficiaries and ereleden are members too, so not activation-gated.
+        Route::get('/user/member-card', MemberCardShowController::class)->name('user.member-card.show')
+            ->middleware('throttle:reservation-reads');
+        Route::post('/user/member-card/reset', MemberCardResetController::class)->name('user.member-card.reset')
+            ->middleware('throttle:reservation-writes');
+        Route::post('/user/member-card/google-wallet', GoogleWalletSaveController::class)->name('user.member-card.google-wallet')
+            ->middleware('throttle:reservation-writes');
+        Route::post('/member-card/check', MemberCardCheckController::class)->name('member-card.check')
+            ->middleware('throttle:reservation-reads');
     });
 
     Route::middleware([EnsureUserAcceptedPrivacyPolicy::class, EnsureUserIsActivated::class])->group(function () {

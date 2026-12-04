@@ -3,18 +3,35 @@
 namespace App\Observers;
 
 use App\Enums\MembershipStatus;
+use App\Jobs\SyncGoogleWalletPass;
 use App\Mail\MembershipStatusChangedMail;
 use App\Mail\ResidentMovedOutMail;
 use App\Models\BoardPositionAssignment;
 use App\Models\Membership;
+use App\Services\MemberCardService;
 use Illuminate\Support\Facades\Mail;
 
 class MembershipObserver
 {
+    public function __construct(private MemberCardService $cards) {}
+
+    /**
+     * Created or updated: every way to become active (review, appointing an
+     * erelid, the admin form) gets a member number here.
+     */
+    public function saved(Membership $membership): void
+    {
+        $this->cards->assignNumber($membership);
+    }
+
     public function updated(Membership $membership): void
     {
         if ($membership->wasChanged('status')) {
             Mail::to($membership->user)->send(new MembershipStatusChangedMail($membership));
+
+            if ($membership->google_wallet_issued_at) {
+                SyncGoogleWalletPass::dispatch($membership);
+            }
         }
 
         if ($membership->wasChanged('status')
