@@ -127,6 +127,10 @@ class UserProfileResource extends JsonResource
              * @example ["Resident"]
              */
             'roles' => $this->roles->pluck('name'),
+            /**
+             * May scan other members' cards (permission View:CheckMemberCard).
+             */
+            'can_check_member_cards' => $this->resource->can('View:CheckMemberCard'),
         ];
     }
 }

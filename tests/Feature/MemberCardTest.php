@@ -163,6 +163,11 @@ it('lets only card checkers check cards over the API', function () {
         ->assertJsonMissingPath('data.member.birth_date');
 });
 
+it('tells the app who may scan cards', function () {
+    $this->actingAs(cardUser())->getJson('/api/v1/user')->assertJsonPath('data.can_check_member_cards', false);
+    $this->actingAs(cardChecker())->getJson('/api/v1/user')->assertJsonPath('data.can_check_member_cards', true);
+});
+
 it('checks a card on the admin scanner page', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $membership = activeMember();
