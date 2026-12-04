@@ -1,109 +1,120 @@
-# Digital member card - plan
+# Digital member card
 
-Status: proposal, nothing built yet. Written 2026-12-04, alongside the
-board's Verify members page (`/users/verify`).
+Status (2026-12-04): the in-app card, the in-app and admin scanners and the
+Google Wallet backend are built. Google Wallet needs an issuer account before it works.
+Apple Wallet is not built.
 
-## What it's for
+## How it works
 
-A member shows something that proves "I'm a current Haven member, of this
-type". Likely moments (to confirm with the board):
+Every membership gets a **member number** the first time it becomes active
+(`memberships.member_number`, given out in `MembershipObserver::saved`,
+never reused). Existing active and suspended members were numbered by
+`joined_at` in the migration.
 
-- entry and voting at the ALV (voting rights differ per member type),
-- member prices or member-only events (bar, activities),
-- discounts at partners, if any.
+The card's QR code is
 
-Each of these needs a check that a board member or volunteer can do in a few
-seconds, on their own phone, and that still works when the membership has
-ended or been suspended.
+```
+HAVEN1:<member number>:<8-digit code>
+```
 
-## What we already have
+The code is a **TOTP** (RFC 6238, HMAC-SHA1, 30 s steps) from a secret per
+membership (`memberships.card_secret`, encrypted, kept out of the audit log).
+This is the same scheme Google Wallet uses for rotating barcodes, so the app
+and a wallet pass show codes that one scanner checks.
 
-- `Membership` with status, `MemberType` (voting rights, beneficiary,
-  honorary), `joined_at`, and since #125 an in-person ID check
-  (`identity_verified_at/by`).
-- `access_tag_hash`: physical tags/keys, hashed with the app key. The
-  Verify members page can link one when the board approves someone.
-- `endroid/qr-code` and the `qr.havencommunity.nl` domain.
-- The app (Vue + Capacitor) already has `MembershipCard.vue` on the profile,
-  which shows the status but is not a card you can show.
+- **App** (`/dashboard/member-card`): fetches `GET /api/v1/user/member-card`,
+  which includes the secret, and computes the code on the phone. The card
+  works offline: it is kept in Capacitor Preferences and cleared on logout.
+  A moving sheen and a running clock make a screenshot easy to spot, and the
+  code is dead within a minute or two anyway.
+- **Checking**: admin page **Members → Check member card**, or
+  `POST /api/v1/member-card/check` for a future in-app scanner. Both need the
+  Shield permission `View:CheckMemberCard`; give it to Bestuur and to any
+  volunteers. Results are *valid*, *expired* (old code or screenshot),
+  *inactive* (suspended or ended) or *invalid*. A code scanned twice in its
+  lifetime shows as "valid - scanned before". The scanner sees name, number,
+  type and voting rights only.
+- **Scanning in the app** (`/dashboard/member-card/scan`, shown to people
+  whose profile has `can_check_member_cards`): uses the camera in the page,
+  reading QR codes with the browser's `BarcodeDetector` where there is one
+  and jsQR otherwise. It works on iPhone, on Android and in the browser,
+  without a native plugin. Valid cards clear after 3 s; anything else stays
+  until tapped.
+- **Scanning in the admin**: also uses `BarcodeDetector`, so the camera only
+  works in Chrome on Android or desktop. Elsewhere there's a text field that a
+  handheld USB/Bluetooth scanner can type into.
+- **Lost phone**: "Reset card" (`POST /api/v1/user/member-card/reset`) issues
+  a new secret, so codes from the old phone or wallet pass stop working.
 
-## Proposal
+## Google Wallet (rotating barcode: supported)
 
-### Phase 1 - card in the app, with a QR code that changes
+Google Wallet supports rotating TOTP barcodes on **Generic** passes, and lists
+membership cards as a use case for that pass type. See
+<https://developers.google.com/wallet/generic/resources/rotating-barcodes>.
 
-A "Member card" screen in the app (and the web dashboard):
+`GoogleWalletService` is built and tested against a faked API:
 
-- name, member type, member since, member number, Haven logo, a "valid" mark;
-- a QR code holding a **signed token** that is valid for ~60 seconds and
-  refreshes on screen. A screenshot is useless a minute later, so cards
-  can't be passed around.
+- "Add to Google Wallet" first writes the class and object over the REST API
+  (insert, or update on 409), then returns a save link whose JWT only names
+  the object, so the secret never appears in the link (Google's own advice).
+- The pass has `rotatingBarcode` with `valuePattern`
+  `HAVEN1:<n>:{totp_value_0}`, `TOTP_SHA1`, a 30 s period, 8 digits, and the
+  membership's secret as hex.
+- When the membership's status changes, or the card is reset, the
+  `SyncGoogleWalletPass` job pushes the change (state `EXPIRED` once it's no
+  longer active). This only runs for memberships that have added the pass.
 
-The token is `member number + expiry`, signed with an **Ed25519** key on the
-server (`sodium_crypto_sign`, built into PHP). No name or birth date in the
-QR code itself.
+To turn it on:
 
-Checking: a **"Check member card"** page for people with a new
-`Scan:MemberCard` permission (board, bar volunteers). It opens the camera,
-scans the code, and shows a big green/red result with the name, the member
-type and whether they can vote. The check calls the API, so an ended or
-suspended membership shows red straight away. Because the signature is
-Ed25519, an offline check (valid signature, not expired) is possible later
-if wifi at an event is a problem.
+1. Create an issuer account in the Google Pay & Wallet Console and request
+   publishing access. Google reviews it.
+2. Create a Google Cloud service account and enable the Google Wallet API.
+   Add the service account as a user on the issuer account and download its
+   JSON key.
+3. Set in `.env`: `GOOGLE_WALLET_ISSUER_ID`, `GOOGLE_WALLET_SERVICE_ACCOUNT`
+   (path to the JSON key, default `storage/app/private/google-wallet.json`),
+   `WALLET_LOGO_URL` (public HTTPS PNG), optionally
+   `WALLET_BACKGROUND_COLOR`, and `GOOGLE_WALLET_ORIGINS` (defaults to
+   `FRONTEND_URL`).
+4. The app shows the button as soon as `wallets.google` is true.
 
-What this needs:
+Still unchecked: whether rotating barcodes need extra approval for the
+issuer account (the docs page doesn't mention any), and how a pass shows its
+rotating barcode while the phone is offline. Test with a real pass first.
 
-- `memberships.member_number` (sequential, given out on approval, never
-  reused), shown on the card and in the admin;
-- `GET /api/v1/user/member-card`: card data plus a fresh token, only for
-  `ACTIVE` memberships;
-- `POST /api/v1/member-card/check` (scanner role): checks the token and
-  returns name, type, voting rights and status;
-- the card screen in the frontend and a scanner screen. The scanner can be
-  in the app (`@capacitor-mlkit/barcode-scanning`) or a web page using the
-  `BarcodeDetector` API / a small JS library.
+## Apple Wallet (not built)
 
-About 1-2 days for backend and frontend together.
+The Apple developer pages could not be read with the tools available
+(rendered by JavaScript), so this is based on prior knowledge and still needs
+checking against Apple's documentation:
 
-### Phase 2 - Apple Wallet / Google Wallet (optional)
+- A pass's barcode is part of `pass.json`. It **can change**, but only by
+  issuing an updated pass: Apple's "update passes" web service plus an APNs
+  push, after which the phone downloads the new version. There is **no
+  built-in rotating/TOTP barcode** like Google's.
+- Updates every 30 s aren't what this mechanism is for, and the phone fetches
+  them when it chooses. So an Apple pass would carry a mostly fixed barcode.
+  It would be refreshed when the membership or secret changes, and possibly
+  on a slow schedule (e.g. daily).
+- Options: (a) Apple pass with a fixed code that the scanner accepts as
+  "valid, static pass" (weaker, fine for discounts, not for ALV votes);
+  (b) no Apple pass, and iPhone users use the in-app card (it works offline).
+- Needs: Pass Type ID and certificate from the Apple Developer account, the
+  Apple WWDR certificate, signing `.pkpass` files (e.g. `pkpass/pkpass`), and
+  the update web service (`/v1/devices/...`, `/v1/passes/...`). Config keys
+  are already in `config/wallet.php` (`APPLE_WALLET_*`).
 
-Nice to have: the card works with the app closed, on the lock screen.
-Trade-offs:
+Recommendation: start with option (b). Revisit if iPhone users ask for a
+Wallet pass.
 
-- **Apple Wallet** (`.pkpass`): needs a Pass Type ID and signing certificate
-  from the Apple Developer account (the iOS app probably already has one), and
-  a small web service so passes update or void when a membership ends.
-  PHP: `pkpass/pkpass`.
-- **Google Wallet**: a free issuer account; a "Save to Google Wallet" link is
-  a signed JWT, with updates over the Wallet API.
-- **Limitation:** wallet barcodes are fixed. They would hold the member
-  number, and checking still goes through the scanner page, which looks up
-  the live status. That makes them weaker against sharing than the in-app
-  code, which is fine for discounts but not for ALV voting.
+## Next
 
-Recommendation: build phase 1 first, and add wallet passes only if members
-ask for them.
-
-### Physical cards
-
-Not recommended as a separate thing: the tags/keys from Vestide already
-serve that purpose. The scanner page could later accept a tag scan (NFC/USB
-reader) and look it up through `access_tag_hash`.
-
-## Privacy
-
-- The QR code carries only a member number, an expiry and a signature.
-- The scanner sees name, type and voting rights, never birth date, phone or
-  address.
-- Scans are not logged by default. If ALV attendance needs a register, it
-  gets its own explicit "check in for this ALV" action.
-- A card stops working when the membership is no longer `ACTIVE`, and so
-  also on move-out or anonymization.
+- Optional: accept a tag/key scan at the same scanner (`access_tag_hash`).
 
 ## Open questions for the board
 
-1. What is the card actually used for (ALV, bar, partners)? This decides
-   whether phase 2 is worth it.
+1. What is the card used for (ALV, bar, partners)? This decides whether an
+   Apple pass with a fixed code is good enough.
 2. Who may scan: board only, or also volunteers?
-3. Does the existing Apple Developer account allow us to add a Pass Type ID?
-4. Member numbers: start at 1, or continue from an existing paper or Excel
-   administration?
+3. Member numbers now start at 1. Should they continue from an existing
+   paper or Excel administration instead? If so, renumber before go-live.
