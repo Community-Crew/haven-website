@@ -1,7 +1,7 @@
 # Digital member card
 
-Status (2026-12-04): the in-app card, the scanner and the Google Wallet
-backend are built. Google Wallet needs an issuer account before it works.
+Status (2026-12-04): the in-app card, the in-app and admin scanners and the
+Google Wallet backend are built. Google Wallet needs an issuer account before it works.
 Apple Wallet is not built.
 
 ## How it works
@@ -34,10 +34,15 @@ and a wallet pass show codes that one scanner checks.
   *inactive* (suspended or ended) or *invalid*. A code scanned twice in its
   lifetime shows as "valid - scanned before". The scanner sees name, number,
   type and voting rights only.
-- **Camera**: the admin page uses the browser's `BarcodeDetector` API, which
-  works in Chrome on Android and desktop but **not in Safari on iPhone or in
-  Firefox**. There it falls back to a text field (a handheld USB/Bluetooth
-  scanner types into it). An in-app scanner would fix this, see Next.
+- **Scanning in the app** (`/dashboard/member-card/scan`, shown to people
+  whose profile has `can_check_member_cards`): uses the camera in the page,
+  reading QR codes with the browser's `BarcodeDetector` where there is one
+  and jsQR otherwise. It works on iPhone, on Android and in the browser,
+  without a native plugin. Valid cards clear after 3 s; anything else stays
+  until tapped.
+- **Scanning in the admin**: also uses `BarcodeDetector`, so the camera only
+  works in Chrome on Android or desktop. Elsewhere there's a text field that a
+  handheld USB/Bluetooth scanner can type into.
 - **Lost phone**: "Reset card" (`POST /api/v1/user/member-card/reset`) issues
   a new secret, so codes from the old phone or wallet pass stop working.
 
@@ -104,9 +109,6 @@ Wallet pass.
 
 ## Next
 
-- An in-app scanner for people with `View:CheckMemberCard`, using the native
-  camera (`@capacitor-mlkit/barcode-scanning`), so iPhone users can scan
-  too. The API endpoint already exists.
 - Optional: accept a tag/key scan at the same scanner (`access_tag_hash`).
 
 ## Open questions for the board
