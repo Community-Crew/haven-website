@@ -52,6 +52,10 @@ class UserInfolist
                         TextEntry::make('currentMembership.memberType.name')
                             ->label('Member type')
                             ->placeholder('-'),
+                        TextEntry::make('currentMembership.member_number')
+                            ->label('Member number')
+                            ->prefix('#')
+                            ->placeholder('-'),
                         TextEntry::make('currentMembership.documents_accepted_at')
                             ->label('Accepted statutes & house rules')
                             ->dateTime()
