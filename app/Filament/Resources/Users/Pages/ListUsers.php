@@ -32,6 +32,13 @@ class ListUsers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('verifyMembers')
+                ->label('Verify members')
+                ->icon(Heroicon::Identification)
+                ->badge(fn () => Membership::readyForReview()->count() ?: null)
+                ->badgeColor('warning')
+                ->url(fn () => UserResource::getUrl('verify'))
+                ->visible(fn () => VerifyMembers::canAccess()),
             Action::make('memberTypes')
                 ->label('Member types')
                 ->icon(Heroicon::Tag)

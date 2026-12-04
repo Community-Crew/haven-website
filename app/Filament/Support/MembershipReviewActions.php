@@ -6,6 +6,7 @@ use App\Enums\MembershipStatus;
 use App\Models\Membership;
 use App\Models\MemberType;
 use App\Models\User;
+use App\Services\MembershipReviewService;
 use App\Support\PostalAddress;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -53,15 +54,7 @@ class MembershipReviewActions
                     return;
                 }
 
-                DB::transaction(function () use ($membership, $type) {
-                    $membership->markIdentityVerified(Auth::user());
-                    $membership->update([
-                        'member_type_id' => $type->id,
-                        'has_voting_rights' => $type->has_voting_rights,
-                        'status' => MembershipStatus::ACTIVE,
-                        'joined_at' => $membership->joined_at ?? now()->toDateString(),
-                    ]);
-                });
+                self::service()->approve($membership, $type, Auth::user());
 
                 Notification::make()->title('Application approved')->success()->send();
             });
@@ -82,10 +75,7 @@ class MembershipReviewActions
                     return;
                 }
 
-                self::membership($record)->update([
-                    'status' => MembershipStatus::ENDED,
-                    'ended_at' => now()->toDateString(),
-                ]);
+                self::service()->reject(self::membership($record));
 
                 Notification::make()->title('Application rejected')->success()->send();
             });
@@ -151,9 +141,12 @@ class MembershipReviewActions
      */
     public static function isReady(?Membership $membership): bool
     {
-        return $membership?->status === MembershipStatus::PENDING
-            && $membership->documents_accepted_at !== null
-            && $membership->user->hasCompleteMemberDetails();
+        return self::service()->isReady($membership);
+    }
+
+    private static function service(): MembershipReviewService
+    {
+        return app(MembershipReviewService::class);
     }
 
     private static function membership(Model $record): ?Membership
@@ -163,11 +156,7 @@ class MembershipReviewActions
 
     private static function canReview(Model $record): bool
     {
-        $membership = self::membership($record);
-
-        return $membership?->status === MembershipStatus::PENDING
-            && $membership->user_id !== Auth::id()
-            && (bool) Auth::user()?->can('update', $membership);
+        return self::service()->canReview(self::membership($record), Auth::user());
     }
 
     /**
@@ -176,12 +165,7 @@ class MembershipReviewActions
      */
     private static function typesFor(?Membership $membership)
     {
-        return MemberType::query()
-            ->where('is_active', true)
-            ->where('is_honorary', false)
-            ->where('is_beneficiary', (bool) $membership?->user->moved_out_at)
-            ->orderBy('sort_order')
-            ->get();
+        return self::service()->typesFor($membership);
     }
 
     private static function summary(?Membership $membership): string
