@@ -5,33 +5,28 @@ namespace App\Traits;
 use App\Models\Media;
 
 /**
- * Keeps Media.mediable_type/mediable_id in sync with whichever record's
- * rich-text column(s) actually embed each file.
+ * Keeps this record's "attachments" media collection (see HasMedia) in sync
+ * with whichever files its rich-text column(s) actually embed.
  *
  * MediaRichEditor bakes a stable `/api/v1/media/{uuid}` URL into saved
  * content at upload time, but the parent record doesn't exist yet on a
- * create page - so the association can only be made after the model is
- * actually saved. This trait does that: on every save it re-scans the
- * configured rich-text columns, claims any newly-referenced Media rows, and
- * releases ones that were removed from the content (they become unowned
- * again rather than being deleted, since removing a paragraph shouldn't
- * silently delete a file - see `deleteMediaAttachments()` for the one case
- * where outright deletion is correct: a true force-delete of the record).
+ * create page - so the link can only be made after the model is actually
+ * saved. This trait does that: on every save it re-scans the configured
+ * rich-text columns, links any newly-referenced Media and unlinks ones that
+ * were removed from the content. Unlinking never deletes the file - the same
+ * image may be embedded elsewhere too, and a file nothing uses any more is
+ * removed by app:cleanup-unused-media after a grace period.
  */
 trait HasMediaAttachments
 {
+    use HasMedia;
+
+    public const MEDIA_ATTACHMENTS_COLLECTION = 'attachments';
+
     protected static function bootHasMediaAttachments(): void
     {
         static::saved(function ($model) {
             $model->syncMediaAttachments();
-        });
-
-        static::deleted(function ($model) {
-            if (method_exists($model, 'isForceDeleting') && ! $model->isForceDeleting()) {
-                return;
-            }
-
-            $model->deleteMediaAttachments();
         });
     }
 
@@ -47,7 +42,7 @@ trait HasMediaAttachments
 
     /**
      * Link every Media file currently referenced in this model's rich-text
-     * columns to this record, and release any that no longer are.
+     * columns to this record, and unlink any that no longer are.
      */
     public function syncMediaAttachments(): void
     {
@@ -62,33 +57,13 @@ trait HasMediaAttachments
             ->unique()
             ->values();
 
-        if ($uuids->isNotEmpty()) {
-            Media::query()
-                ->whereIn('uuid', $uuids)
-                ->update([
-                    'mediable_type' => $this->getMorphClass(),
-                    'mediable_id' => $this->getKey(),
-                ]);
-        }
+        // Resident check photos are never embeddable, even if someone pastes
+        // their UUID into the content.
+        $ids = $uuids->isEmpty()
+            ? []
+            : Media::query()->reusable()->whereIn('uuid', $uuids)->pluck('id')->all();
 
-        Media::query()
-            ->where('mediable_type', $this->getMorphClass())
-            ->where('mediable_id', $this->getKey())
-            ->when($uuids->isNotEmpty(), fn ($query) => $query->whereNotIn('uuid', $uuids))
-            ->update(['mediable_type' => null, 'mediable_id' => null]);
-    }
-
-    /**
-     * Permanently delete every Media attachment still linked to this record,
-     * including the underlying files. Only ever called on a true force-delete.
-     */
-    public function deleteMediaAttachments(): void
-    {
-        Media::query()
-            ->where('mediable_type', $this->getMorphClass())
-            ->where('mediable_id', $this->getKey())
-            ->get()
-            ->each->delete();
+        $this->syncMediaCollection(self::MEDIA_ATTACHMENTS_COLLECTION, $ids);
     }
 
     /**

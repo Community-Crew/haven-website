@@ -121,8 +121,8 @@ it('anonymizes everything personal but keeps reservations for statistics', funct
     $photo = Media::create([
         'disk' => 'hetzner', 'path' => 'media/'.ReservationCheck::PHOTO_COLLECTION.'/sanne.webp',
         'collection' => ReservationCheck::PHOTO_COLLECTION,
-        'mediable_type' => $check->getMorphClass(), 'mediable_id' => $check->id,
     ]);
+    $check->attachToMediaCollection(ReservationCheck::PHOTO_COLLECTION, [$photo->id]);
     Storage::disk('hetzner')->put($photo->path, 'bytes');
     ReservationNote::create(['reservation_id' => $reservation->id, 'body' => 'Sanne left the key behind.']);
     Mail::to($this->resident)->send(new ReservationConfirmedMail($reservation));

@@ -22,7 +22,7 @@ class BackfillMediaAttachments extends Command
      *
      * @var string
      */
-    protected $description = 'Re-link Media rows to whichever record actually embeds them, for existing rows saved before HasMediaAttachments was wired up (or after manually editing the database)';
+    protected $description = 'Re-link Media to whichever records actually embed them in their rich text, for records saved before HasMediaAttachments was wired up (or after manually editing the database)';
 
     public function handle(): void
     {

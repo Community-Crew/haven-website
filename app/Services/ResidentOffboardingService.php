@@ -170,8 +170,9 @@ class ResidentOffboardingService
         // Check-in/out photos show the room as they left it, possibly with
         // them or their belongings in shot.
         Media::query()
-            ->where('mediable_type', (new ReservationCheck)->getMorphClass())
-            ->whereIn('mediable_id', $checkIds)
+            ->whereHas('links', fn ($query) => $query
+                ->where('mediable_type', (new ReservationCheck)->getMorphClass())
+                ->whereIn('mediable_id', $checkIds))
             ->get()
             ->each(function (Media $media) {
                 $media->deleteFromDisk();

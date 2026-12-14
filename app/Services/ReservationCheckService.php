@@ -169,14 +169,10 @@ class ReservationCheckService
             'flag_reason' => $this->flagReason($type, $occurredAt, $anchor),
         ]);
 
-        foreach ($photos as $photo) {
-            $media = Media::createFromUploadedFile($photo, ReservationCheck::PHOTO_COLLECTION);
-
-            $media->update([
-                'mediable_type' => $check->getMorphClass(),
-                'mediable_id' => $check->id,
-            ]);
-        }
+        $check->attachToMediaCollection(
+            ReservationCheck::PHOTO_COLLECTION,
+            collect($photos)->map(fn (UploadedFile $photo) => Media::createFromUploadedFile($photo, ReservationCheck::PHOTO_COLLECTION)->id),
+        );
 
         return $check;
     }

@@ -31,8 +31,8 @@ class AgendaItem extends Model
     ];
 
     /**
-     * Rich-text columns scanned by HasMediaAttachments to keep Media.mediable_*
-     * pointed at whichever record actually embeds each file.
+     * Rich-text columns scanned by HasMediaAttachments to keep this record's
+     * "attachments" media links in sync with the files it embeds.
      */
     protected array $mediaAttachmentColumns = ['description'];
 

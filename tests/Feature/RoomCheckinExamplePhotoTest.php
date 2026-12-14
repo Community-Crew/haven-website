@@ -33,9 +33,8 @@ it('exposes every example photo attached to the room, in upload order', function
             'disk' => 'hetzner',
             'path' => 'media/'.Room::CHECKIN_EXAMPLE_COLLECTION.'/'.$filename,
             'collection' => Room::CHECKIN_EXAMPLE_COLLECTION,
-            'mediable_type' => $this->room->getMorphClass(),
-            'mediable_id' => $this->room->id,
         ]);
+        $this->room->attachToMediaCollection(Room::CHECKIN_EXAMPLE_COLLECTION, [$media->id]);
         Storage::disk('hetzner')->put($media->path, 'fake-bytes');
     }
 

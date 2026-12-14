@@ -5,9 +5,10 @@ namespace App\Models;
 use App\Enums\CheckType;
 use App\Enums\CheckVerificationStatus;
 use App\Traits\Auditable;
+use App\Traits\HasMedia;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 /**
  * A check-in/check-out is one event with one verification_status, but can
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  */
 class ReservationCheck extends Model
 {
-    use Auditable;
+    use Auditable, HasMedia;
 
     protected $fillable = [
         'reservation_id',
@@ -66,9 +67,9 @@ class ReservationCheck extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
-    public function photos(): MorphMany
+    public function photos(): MorphToMany
     {
-        return $this->morphMany(Media::class, 'mediable')->where('collection', self::PHOTO_COLLECTION);
+        return $this->mediaCollection(self::PHOTO_COLLECTION);
     }
 
     /**

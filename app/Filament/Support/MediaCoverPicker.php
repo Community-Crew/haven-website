@@ -24,8 +24,10 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  * chosen image via ->disk(), so hydrating the field with an existing cover's
  * path "just works" without a custom preview.
  *
- * The model using this must expose `coverMedia(string $collection): ?Media`
- * (see HasCoverMedia). Call hydrate() from the resource's
+ * Picking an existing file only adds a link (see HasMedia) - it stays in
+ * use wherever else it already was.
+ *
+ * The model using this must use HasCoverMedia. Call hydrate() from the resource's
  * mutateFormDataBeforeFill() and sync() from an afterSave/afterCreate hook
  * (or a RelationManager action's ->after()).
  */
@@ -93,39 +95,28 @@ class MediaCoverPicker
 
     /**
      * Call after the record is saved (afterCreate/afterSave, or an Action's
-     * ->after()) with the raw submitted form data. Links whichever Media the
-     * field points to as this record's cover for the collection, and
-     * releases whatever was previously linked if it changed. Leaving the
-     * field untouched (still whatever hydrate() set it to) is a no-op.
+     * ->after()) with the raw submitted form data. Makes whichever Media the
+     * field points to this record's cover for the collection, replacing the
+     * previous one. Other records using the same file keep it - a file can
+     * be the cover of many records at once. Leaving the field untouched
+     * (still whatever hydrate() set it to) is a no-op.
      */
     public static function sync(Model $record, string $statePath, string $collection, array $data): void
     {
         $path = $data[$statePath] ?? null;
 
-        $current = $record->coverMedia($collection);
-
-        if ($current && $current->path === $path) {
-            return;
-        }
-
-        if ($current) {
-            $current->update(['mediable_type' => null, 'mediable_id' => null]);
-        }
-
-        if ($path === null) {
+        if ($record->coverMedia($collection)?->path === $path) {
             return;
         }
 
         // The path is client-submitted Livewire state, so it can name any
         // file on disk - reusable() keeps residents' private uploads from
-        // being pulled in (and detached from where they belong).
-        Media::query()
-            ->reusable()
-            ->where('path', $path)
-            ->update([
-                'mediable_type' => $record->getMorphClass(),
-                'mediable_id' => $record->getKey(),
-            ]);
+        // being pulled in and shown as a cover.
+        $media = $path === null
+            ? null
+            : Media::query()->reusable()->where('path', $path)->first();
+
+        $record->syncMediaCollection($collection, $media ? [$media->id] : []);
     }
 
     /**

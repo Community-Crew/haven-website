@@ -60,8 +60,9 @@ beforeEach(function () {
         ]);
 
         if ($withPhoto) {
-            Media::createFromUploadedFile(UploadedFile::fake()->image('photo.jpg'), ReservationCheck::PHOTO_COLLECTION)
-                ->update(['mediable_type' => $check->getMorphClass(), 'mediable_id' => $check->id]);
+            $check->attachToMediaCollection(ReservationCheck::PHOTO_COLLECTION, [
+                Media::createFromUploadedFile(UploadedFile::fake()->image('photo.jpg'), ReservationCheck::PHOTO_COLLECTION)->id,
+            ]);
         }
     };
 });
