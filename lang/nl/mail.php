@@ -62,6 +62,14 @@ return [
         'mistake' => 'Woon je hier nog wel? Dan is dit een vergissing - beantwoord deze mail vóór :date en we lossen het op.',
     ],
 
+    'account_deleted' => [
+        'subject' => 'Je Haven-account wordt verwijderd',
+        'greeting' => 'Hoi :name,',
+        'body' => 'Je hebt gevraagd om je Haven-account te verwijderen. Je account is nu gesloten en je kunt de app niet meer gebruiken.',
+        'deletion' => 'Op :date verwijderen we je account en persoonsgegevens definitief. Je eerdere reserveringen bewaren we alleen als anonieme statistiek.',
+        'mistake' => 'Was dit niet de bedoeling? Beantwoord deze mail vóór :date, dan zetten we je account terug.',
+    ],
+
     'footer' => 'Haven Community',
 
 ];

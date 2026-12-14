@@ -6,6 +6,7 @@ use App\Enums\MembershipStatus;
 use App\Filament\Resources\MemberTypes\MemberTypeResource;
 use App\Filament\Resources\Sublets\SubletResource;
 use App\Filament\Resources\Users\UserResource;
+use App\Models\AppSetting;
 use App\Models\Membership;
 use App\Models\MembershipDocument;
 use App\Models\Sublet;
@@ -54,6 +55,23 @@ class ListUsers extends ListRecords
                 ->badge(fn () => Sublet::query()->running()->count() ?: null)
                 ->url(fn () => SubletResource::getUrl('index'))
                 ->visible(fn () => SubletResource::canViewAny()),
+            Action::make('toggleApplications')
+                ->label(fn () => AppSetting::membershipApplicationsOpen() ? 'Applications: open' : 'Applications: closed')
+                ->icon(fn () => AppSetting::membershipApplicationsOpen() ? Heroicon::LockOpen : Heroicon::LockClosed)
+                ->color(fn () => AppSetting::membershipApplicationsOpen() ? 'gray' : 'warning')
+                ->visible(fn () => (bool) Auth::user()?->can('Update:Membership'))
+                ->requiresConfirmation()
+                ->modalHeading(fn () => AppSetting::membershipApplicationsOpen() ? 'Close membership applications?' : 'Open membership applications?')
+                ->modalDescription(fn () => AppSetting::membershipApplicationsOpen()
+                    ? 'Nobody can apply from the app until you open them again; the app shows that applying isn\'t possible. Applications already in, and pending memberships the board created, can still be completed.'
+                    : 'Residents and former residents can apply from the app again.')
+                ->modalSubmitActionLabel(fn () => AppSetting::membershipApplicationsOpen() ? 'Close applications' : 'Open applications')
+                ->action(function () {
+                    $open = ! AppSetting::membershipApplicationsOpen();
+                    AppSetting::set(AppSetting::MEMBERSHIP_APPLICATIONS_OPEN, $open);
+
+                    Notification::make()->title($open ? 'Membership applications opened' : 'Membership applications closed')->success()->send();
+                }),
             Action::make('membershipDocuments')
                 ->label('Statutes & house rules')
                 ->icon(Heroicon::DocumentText)

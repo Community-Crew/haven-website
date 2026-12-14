@@ -55,6 +55,13 @@ class Membership extends Model
      * Members fill in their own details; the board checks them against an
      * ID. Deliberately not fillable, so only that check can set it.
      */
+    /**
+     * Not a column: false while the user deleted their own account, so
+     * MembershipObserver doesn't mail about it - that one deletion mail says
+     * everything (see ResidentOffboardingService::deleteAccountOnRequest()).
+     */
+    public bool $notifiesMember = true;
+
     public function markIdentityVerified(User $verifiedBy): void
     {
         $this->forceFill([

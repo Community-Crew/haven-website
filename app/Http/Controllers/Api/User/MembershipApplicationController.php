@@ -6,6 +6,7 @@ use App\Enums\MembershipStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\User\ApplyForMembershipRequest;
 use App\Http\Resources\Api\UserProfileResource;
+use App\Models\AppSetting;
 use App\Models\Membership;
 use App\Models\MembershipDocument;
 use App\Models\MemberType;
@@ -38,6 +39,12 @@ class MembershipApplicationController extends Controller
 
             if ($open && ($open->status !== MembershipStatus::PENDING || $open->documents_accepted_at)) {
                 return 'MEMBERSHIP_ALREADY_OPEN';
+            }
+
+            // Closed by the board: only a pending membership the board itself
+            // created can still be completed.
+            if (! $open && ! AppSetting::membershipApplicationsOpen()) {
+                return 'APPLICATIONS_CLOSED';
             }
 
             $statutes = MembershipDocument::current(MembershipDocument::STATUTES);

@@ -62,6 +62,14 @@ return [
         'mistake' => 'Still living here? Then this is a mistake - just reply to this email before :date and we will fix it.',
     ],
 
+    'account_deleted' => [
+        'subject' => 'Your Haven account will be removed',
+        'greeting' => 'Hi :name,',
+        'body' => 'You asked us to delete your Haven account. Your account is now closed and you can no longer use the app.',
+        'deletion' => 'On :date we will permanently remove your account and personal data. Your past reservations are kept only as anonymous statistics.',
+        'mistake' => 'Didn\'t mean to? Reply to this email before :date and we will restore your account.',
+    ],
+
     'footer' => 'Haven Community',
 
 ];

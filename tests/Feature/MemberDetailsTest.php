@@ -10,6 +10,7 @@ use App\Http\Middleware\ValidateKeycloakToken;
 use App\Listeners\GuardOutgoingMail;
 use App\Mail\MembershipStatusChangedMail;
 use App\Mail\ResidentMovedOutMail;
+use App\Models\AppSetting;
 use App\Models\Membership;
 use App\Models\MembershipDocument;
 use App\Models\MemberType;
@@ -659,4 +660,53 @@ it('lets a subletter apply for membership, ending it with the sublet like any re
     app(ResidentOffboardingService::class)->endSublet(Sublet::sole(), SubletEndReason::EXPIRED);
 
     expect($membership->fresh()->status)->toBe(MembershipStatus::ENDED);
+});
+
+it('lets the board close and reopen membership applications', function () {
+    publishDocuments();
+    $this->actingAs(boardMember());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    Livewire::test(ListUsers::class)->callAction('toggleApplications');
+    expect(AppSetting::membershipApplicationsOpen())->toBeFalse();
+
+    $this->actingAs($this->user)
+        ->getJson('/api/v1/membership-documents')
+        ->assertJsonPath('data.statutes', null)
+        ->assertJsonPath('data.rules', null)
+        ->assertJsonPath('data.applications_open', false);
+
+    $this->postJson('/api/v1/user/membership-application', application([
+        'statutes_document_id' => MembershipDocument::current('statutes')->id,
+        'rules_document_id' => MembershipDocument::current('rules')->id,
+    ]))
+        ->assertConflict()
+        ->assertJsonPath('errors', 'APPLICATIONS_CLOSED');
+    expect(Membership::count())->toBe(0);
+
+    $this->actingAs(User::where('email', 'board@example.com')->sole());
+    Livewire::test(ListUsers::class)->callAction('toggleApplications');
+    expect(AppSetting::membershipApplicationsOpen())->toBeTrue();
+
+    $this->actingAs($this->user)->postJson('/api/v1/user/membership-application', application())->assertCreated();
+
+    expect(Activity::where('description', 'Setting membership_applications_open changed')->orderBy('id')->get()->map(fn (Activity $activity) => $activity->properties['new'])->all())
+        ->toBe([false, true]);
+});
+
+it('still lets someone complete a pending membership the board created while applications are closed', function () {
+    publishDocuments();
+    AppSetting::set(AppSetting::MEMBERSHIP_APPLICATIONS_OPEN, false);
+    $membership = pendingMembership($this->user);
+
+    $this->getJson('/api/v1/membership-documents')
+        ->assertJsonPath('data.applications_open', true)
+        ->assertJsonPath('data.statutes.id', MembershipDocument::current('statutes')->id);
+
+    $this->postJson('/api/v1/user/membership-application', application())->assertCreated();
+    expect($membership->fresh()->documents_accepted_at)->not->toBeNull();
+});
+
+it('keeps applications open until the board closes them', function () {
+    expect(AppSetting::membershipApplicationsOpen())->toBeTrue();
 });

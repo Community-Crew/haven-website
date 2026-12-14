@@ -27,7 +27,9 @@ class MembershipObserver
     public function updated(Membership $membership): void
     {
         if ($membership->wasChanged('status')) {
-            Mail::to($membership->user)->send(new MembershipStatusChangedMail($membership));
+            if ($membership->notifiesMember) {
+                Mail::to($membership->user)->send(new MembershipStatusChangedMail($membership));
+            }
 
             if ($membership->google_wallet_issued_at) {
                 SyncGoogleWalletPass::dispatch($membership);
@@ -60,7 +62,9 @@ class MembershipObserver
 
         $user->update(['moved_out_at' => now()]);
 
-        Mail::to($user)->send(new ResidentMovedOutMail($user));
+        if ($membership->notifiesMember) {
+            Mail::to($user)->send(new ResidentMovedOutMail($user));
+        }
     }
 
     /**

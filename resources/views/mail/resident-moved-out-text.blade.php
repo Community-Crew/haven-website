@@ -1,11 +1,13 @@
-{{ __('mail.resident_moved_out.greeting', ['name' => $user->name]) }}
+{{ __($key.'.greeting', ['name' => $user->name]) }}
 
-{{ __('mail.resident_moved_out.body') }}
+{{ __($key.'.body') }}
 
-{{ __('mail.resident_moved_out.deletion', ['date' => $date]) }}
+{{ __($key.'.deletion', ['date' => $date]) }}
 
-{{ __('mail.resident_moved_out.beneficiary', ['date' => $date]) }}
+@unless ($requestedByUser)
+{{ __($key.'.beneficiary', ['date' => $date]) }}
 
-{{ __('mail.resident_moved_out.mistake', ['date' => $date]) }}
+@endunless
+{{ __($key.'.mistake', ['date' => $date]) }}
 
 {{ __('mail.footer') }}

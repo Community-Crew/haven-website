@@ -28,10 +28,9 @@ class ActivateAccountController extends Controller
 
         $code = strtoupper(trim($request->code));
 
-        // A resident's sublet code activates the subletter for that unit.
-        $sublet = str_starts_with($code, Sublet::CODE_PREFIX.'-')
-            ? Sublet::claimable()->where('code', $code)->first()
-            : null;
+        // A resident's sublet code activates the subletter for that unit. It
+        // looks like a registration code (see ActivationCode), so check both.
+        $sublet = Sublet::claimable()->where('code', $code)->first();
 
         $registrationCode = $sublet ? null : RegistrationCode::where('code', $code)
             ->where('is_used', false)
