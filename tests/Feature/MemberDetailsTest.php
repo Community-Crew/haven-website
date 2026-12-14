@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\MembershipStatus;
+use App\Enums\SubletEndReason;
 use App\Filament\Resources\Memberships\Pages\EditMembership;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
@@ -12,10 +13,12 @@ use App\Mail\ResidentMovedOutMail;
 use App\Models\Membership;
 use App\Models\MembershipDocument;
 use App\Models\MemberType;
+use App\Models\Sublet;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Keycloak\KeycloakAdminService;
 use App\Services\ResidentOffboardingService;
+use App\Services\SubletService;
 use Database\Seeders\MemberDetailsSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -632,4 +635,28 @@ it('refuses to seed test members outside local and testing', function () {
 it('hashes a tag the same way whatever the reader format', function () {
     expect(User::hashAccessTag('04:a1:b2:c3'))->toBe(User::hashAccessTag('04A1B2C3'))
         ->and(User::hashAccessTag('04A1B2C3'))->not->toContain('04A1B2C3');
+});
+
+it('lets a subletter apply for membership, ending it with the sublet like any resident\'s', function () {
+    Http::fake();
+    publishDocuments();
+
+    $unit = Unit::create(['building' => 'Pollux', 'floor' => '5', 'unit' => '3', 'max_residents' => 1]);
+    $resident = User::factory()->create(['email' => 'tenant@example.com', 'keycloak_id' => 'kc-tenant', 'unit_id' => $unit->id, 'activated_at' => now()->subYear()]);
+    $subletter = User::factory()->create(['email' => 'subletter@example.com', 'keycloak_id' => 'kc-subletter']);
+
+    $sublet = app(SubletService::class)->create($resident, now(), now()->addMonths(4));
+    app(SubletService::class)->claim($sublet, $subletter, ['phone' => '+31687654321']);
+
+    $this->actingAs($subletter->fresh())
+        ->postJson('/api/v1/user/membership-application', application())
+        ->assertCreated()
+        ->assertJsonPath('data.membership.status', 'pending');
+
+    $membership = Membership::where('user_id', $subletter->id)->sole();
+    $membership->update(['status' => MembershipStatus::ACTIVE]);
+
+    app(ResidentOffboardingService::class)->endSublet(Sublet::sole(), SubletEndReason::EXPIRED);
+
+    expect($membership->fresh()->status)->toBe(MembershipStatus::ENDED);
 });
