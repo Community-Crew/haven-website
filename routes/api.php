@@ -25,6 +25,8 @@ use App\Http\Controllers\Api\Room\RoomPolicyController;
 use App\Http\Controllers\Api\Room\RoomReservationIndexController;
 use App\Http\Controllers\Api\Room\RoomRulesController;
 use App\Http\Controllers\Api\Room\RoomShowController;
+use App\Http\Controllers\Api\Sublet\SubletEndController;
+use App\Http\Controllers\Api\Sublet\SubletStoreController;
 use App\Http\Controllers\Api\User\ActivateAccountController;
 use App\Http\Controllers\Api\User\MembershipApplicationController;
 use App\Http\Controllers\Api\User\MembershipDocumentsController;
@@ -100,6 +102,14 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
             ->middleware('throttle:reservation-writes');
         Route::post('/member-card/check', MemberCardCheckController::class)->name('member-card.check')
             ->middleware('throttle:reservation-reads');
+    });
+
+    // Not behind EnsureUserIsActivated: a resident whose access is paused
+    // for their sublet must still be able to end it.
+    Route::middleware([EnsureUserAcceptedPrivacyPolicy::class])->group(function () {
+        Route::post('/user/sublet', SubletStoreController::class)->name('user.sublet.store')
+            ->middleware('throttle:reservation-writes');
+        Route::delete('/user/sublet', SubletEndController::class)->name('user.sublet.end');
     });
 
     Route::middleware([EnsureUserAcceptedPrivacyPolicy::class, EnsureUserIsActivated::class])->group(function () {

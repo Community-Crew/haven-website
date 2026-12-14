@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Filament\Support\AccountLifecycleActions;
 use App\Support\PostalAddress;
-use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -30,6 +30,10 @@ class UserInfolist
                             ->label('Unit')
                             ->placeholder('No unit assigned')
                             ->formatStateUsing(fn ($state) => $state?->name),
+                        TextEntry::make('previousUnit.name')
+                            ->label('Previous unit')
+                            ->helperText('Kept until the move-out is undone or their data is anonymized.')
+                            ->visible(fn ($record) => $record?->previous_unit_id !== null),
                         TextEntry::make('postal_address')
                             ->label('Postal address')
                             ->state(fn ($record) => PostalAddress::format($record?->postal_address))
@@ -84,24 +88,12 @@ class UserInfolist
                             ->state(fn ($record) => $record?->activated_at ? 'Activated' : 'Not Activated yet')
                             ->badge()
                             ->color(fn ($record) => $record?->activated_at ? 'success' : 'danger')
-                            ->hintAction(
-                                fn ($record) => $record?->activated_at === null
-                                    ? Action::make('activate')
-                                        ->label('Activate Now')
-                                        ->icon('heroicon-m-check-circle')
-                                        ->color('success')
-                                        ->action(function ($record) {
-                                            $record->update(['activated_at' => now()]);
-                                        })
-                                    : Action::make('deactivate')
-                                        ->label('Deactivate')
-                                        ->icon('heroicon-m-x-circle')
-                                        ->color('danger')
-                                        ->requiresConfirmation()
-                                        ->action(function ($record) {
-                                            $record->update(['activated_at' => null]);
-                                        })
-                            ),
+                            // Same actions as the page's Account menu (own names,
+                            // so the two don't collide), so the registration
+                            // code is released/claimed here too.
+                            ->hintAction(fn ($record) => $record?->activated_at === null
+                                ? AccountLifecycleActions::activate('activateFromStatus')
+                                : AccountLifecycleActions::deactivate('deactivateFromStatus')),
                     ]),
             ]);
     }

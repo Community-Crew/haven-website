@@ -76,6 +76,20 @@ class UserProfileResource extends JsonResource
             'anonymizes_at' => $this->moved_out_at && ! $this->resource->hasRetainedMembership()
                 ? $this->resource->anonymizesAt()->toIso8601String()
                 : null,
+            /**
+             * The open sublet they're the resident or the subletter of, or
+             * null. See POST /user/sublet.
+             */
+            'sublet' => ($sublet = $this->resource->openSubletOut() ?? $this->resource->subletIn)
+                ? new SubletResource($sublet)
+                : null,
+            /**
+             * Their unit is sublet right now, so reservations etc. are
+             * blocked until this date (inclusive), or null.
+             *
+             * @example 2027-07-31
+             */
+            'paused_until' => $this->resource->pausingSublet()?->ends_on->toDateString(),
             'is_activated' => ! is_null($this->activated_at),
             'activated_at' => $this->activated_at ? $this->activated_at->toIso8601String() : null,
             'privacy_policy_accepted' => $this->resource->hasAcceptedCurrentPrivacyPolicy(),

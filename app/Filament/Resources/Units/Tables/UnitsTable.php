@@ -29,9 +29,9 @@ class UnitsTable
                 TextColumn::make('max_residents')
                     ->numeric()
                     ->sortable(),
-                TextColumn::make('users_count')
+                TextColumn::make('tenants_count')
                     ->label('Occupancy')
-                    ->counts('users')
+                    ->counts('tenants')
                     ->formatStateUsing(function (string $state, Unit $record) {
                         return "{$state} / {$record->max_residents}";
                     })
@@ -136,16 +136,16 @@ class UnitsTable
                                 $outerQuery->orWhere(function (Builder $q) use ($status) {
                                     switch ($status) {
                                         case 'vacant':
-                                            $q->whereDoesntHave('users');
+                                            $q->whereDoesntHave('tenants');
                                             break;
                                         case 'under':
-                                            $q->whereIn('id', fn ($sub) => $sub->select('unit_id')->from('users')->groupBy('unit_id')->join('units', 'units.id', '=', 'users.unit_id')->havingRaw('COUNT(users.id) < MAX(units.max_residents)'));
+                                            $q->whereIn('id', fn ($sub) => $sub->select('unit_id')->from('users')->groupBy('unit_id')->join('units', 'units.id', '=', 'users.unit_id')->whereRaw(Unit::NOT_A_SUBLETTER_SQL)->havingRaw('COUNT(users.id) < MAX(units.max_residents)'));
                                             break;
                                         case 'full':
-                                            $q->whereIn('id', fn ($sub) => $sub->select('unit_id')->from('users')->groupBy('unit_id')->join('units', 'units.id', '=', 'users.unit_id')->havingRaw('COUNT(users.id) = MAX(units.max_residents)'));
+                                            $q->whereIn('id', fn ($sub) => $sub->select('unit_id')->from('users')->groupBy('unit_id')->join('units', 'units.id', '=', 'users.unit_id')->whereRaw(Unit::NOT_A_SUBLETTER_SQL)->havingRaw('COUNT(users.id) = MAX(units.max_residents)'));
                                             break;
                                         case 'over':
-                                            $q->whereIn('id', fn ($sub) => $sub->select('unit_id')->from('users')->groupBy('unit_id')->join('units', 'units.id', '=', 'users.unit_id')->havingRaw('COUNT(users.id) > MAX(units.max_residents)'));
+                                            $q->whereIn('id', fn ($sub) => $sub->select('unit_id')->from('users')->groupBy('unit_id')->join('units', 'units.id', '=', 'users.unit_id')->whereRaw(Unit::NOT_A_SUBLETTER_SQL)->havingRaw('COUNT(users.id) > MAX(units.max_residents)'));
                                             break;
                                     }
                                 });

@@ -29,6 +29,21 @@ class Unit extends Model
         return $this->hasMany(User::class);
     }
 
+    /**
+     * Residents on the unit's own contract: everyone linked to it except a
+     * subletter, who's there in a resident's place. What max_residents is
+     * about.
+     */
+    public function tenants(): HasMany
+    {
+        return $this->users()->whereDoesntHave('subletIn');
+    }
+
+    /**
+     * For raw occupancy queries on users: leaves subletters out, like tenants().
+     */
+    public const NOT_A_SUBLETTER_SQL = 'not exists (select 1 from sublets where sublets.subletter_id = users.id and sublets.ended_at is null)';
+
     public function registrationCodes(): HasMany
     {
         return $this->hasMany(RegistrationCode::class);

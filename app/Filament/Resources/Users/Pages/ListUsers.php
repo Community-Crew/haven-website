@@ -4,9 +4,11 @@ namespace App\Filament\Resources\Users\Pages;
 
 use App\Enums\MembershipStatus;
 use App\Filament\Resources\MemberTypes\MemberTypeResource;
+use App\Filament\Resources\Sublets\SubletResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\Membership;
 use App\Models\MembershipDocument;
+use App\Models\Sublet;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms\Components\RichEditor;
@@ -45,6 +47,13 @@ class ListUsers extends ListRecords
                 ->color('gray')
                 ->url(fn () => MemberTypeResource::getUrl('index'))
                 ->visible(fn () => MemberTypeResource::canViewAny()),
+            Action::make('sublets')
+                ->label('Sublets')
+                ->icon(Heroicon::OutlinedKey)
+                ->color('gray')
+                ->badge(fn () => Sublet::query()->running()->count() ?: null)
+                ->url(fn () => SubletResource::getUrl('index'))
+                ->visible(fn () => SubletResource::canViewAny()),
             Action::make('membershipDocuments')
                 ->label('Statutes & house rules')
                 ->icon(Heroicon::DocumentText)
