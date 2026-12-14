@@ -9,7 +9,7 @@ use App\Traits\HasCoverMedia;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Spatie\Sluggable\HasSlug;
 use Spatie\Sluggable\SlugOptions;
 
@@ -77,11 +77,9 @@ class Room extends Model
         return $this->belongsToMany(ReservationPolicy::class);
     }
 
-    public function checkinExamplePhotos(): MorphMany
+    public function checkinExamplePhotos(): MorphToMany
     {
-        return $this->morphMany(Media::class, 'mediable')
-            ->where('collection', self::CHECKIN_EXAMPLE_COLLECTION)
-            ->orderBy('created_at');
+        return $this->mediaCollection(self::CHECKIN_EXAMPLE_COLLECTION);
     }
 
     public function getCheckinExamplePhotoUrlsAttribute(): array

@@ -6,7 +6,7 @@ use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -53,11 +53,11 @@ class Media extends Model
         'name',
         'mime_type',
         'size',
-        'mediable_type',
-        'mediable_id',
     ];
 
     protected $appends = ['url'];
+
+    protected $hidden = ['pivot'];
 
     protected static function booted(): void
     {
@@ -156,9 +156,48 @@ class Media extends Model
         return 'uuid';
     }
 
-    public function mediable(): MorphTo
+    /**
+     * Every record using this file, and in which role - see HasMedia.
+     */
+    public function links(): HasMany
     {
-        return $this->morphTo();
+        return $this->hasMany(Mediable::class);
+    }
+
+    /**
+     * Human-readable "Room #3 (rooms-cover)" per link, for the admin.
+     *
+     * @return array<int, string>
+     */
+    public function usageLabels(): array
+    {
+        return $this->links
+            ->map(fn (Mediable $link): string => class_basename($link->mediable_type)." #{$link->mediable_id} ({$link->collection})")
+            ->all();
+    }
+
+    /**
+     * Files no record links to any more - candidates for cleanup.
+     */
+    public function scopeUnused(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('links');
+    }
+
+    /**
+     * Restart the cleanup grace period for files that just lost a link, so
+     * one that ends up unused isn't deleted on the very next cleanup run
+     * just because it was uploaded long ago.
+     *
+     * @param  iterable<int, int>  $ids
+     */
+    public static function touchAfterUnlinking(iterable $ids): void
+    {
+        $ids = collect($ids)->filter()->unique()->values();
+
+        if ($ids->isNotEmpty()) {
+            self::query()->whereKey($ids)->update(['updated_at' => now()]);
+        }
     }
 
     public function clearTemporaryUrlCache(): void

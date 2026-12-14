@@ -15,6 +15,8 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  * existing library" toggle - reusing library files across a multi-image
  * gallery hasn't come up as a need.
  *
+ * The order of the field is kept (as the link's position, see HasMedia).
+ *
  * The field's state is a plain array of Media paths (Filament's FileUpload
  * already treats an array of disk paths as "already uploaded" for preview
  * and reordering, the same way a single path does for MediaCoverPicker).
@@ -59,53 +61,29 @@ class MediaGalleryPicker
         }
 
         return [
-            $statePath => self::mediaQuery($record, $collection)
-                ->orderBy('created_at')
-                ->pluck('path')
-                ->all(),
+            $statePath => $record->mediaCollection($collection)->pluck('path')->all(),
         ];
     }
 
     /**
      * Call after the record is saved with the raw submitted form data.
-     * Links every path still present to this record/collection and unlinks
-     * whichever previously-linked photo was removed from the field.
+     * Makes the field's files - in the field's order - exactly this record's
+     * photos for the collection. Removing a photo only unlinks it here; any
+     * other record using the same file keeps it.
      */
     public static function sync(Model $record, string $statePath, string $collection, array $data): void
     {
-        $paths = $data[$statePath] ?? [];
-
-        self::mediaQuery($record, $collection)
-            ->whereNotIn('path', $paths)
-            ->update(['mediable_type' => null, 'mediable_id' => null]);
-
-        if ($paths === []) {
-            return;
-        }
+        $paths = array_values($data[$statePath] ?? []);
 
         // $paths is client-submitted Livewire state, so it can name any file
-        // on disk. Only link what this field could legitimately hold: files
-        // in this collection that are either fresh (still unlinked) uploads
-        // or already this record's - never another record's media.
-        Media::query()
-            ->where('collection', $collection)
-            ->whereIn('path', $paths)
-            ->where(fn ($query) => $query
-                ->whereNull('mediable_id')
-                ->orWhere(fn ($query) => $query
-                    ->where('mediable_type', $record->getMorphClass())
-                    ->where('mediable_id', $record->getKey())))
-            ->update([
-                'mediable_type' => $record->getMorphClass(),
-                'mediable_id' => $record->getKey(),
-            ]);
-    }
+        // on disk - reusable() keeps residents' private uploads out.
+        $ids = $paths === []
+            ? collect()
+            : Media::query()->reusable()->whereIn('path', $paths)->pluck('id', 'path');
 
-    protected static function mediaQuery(Model $record, string $collection)
-    {
-        return Media::query()
-            ->where('mediable_type', $record->getMorphClass())
-            ->where('mediable_id', $record->getKey())
-            ->where('collection', $collection);
+        $record->syncMediaCollection(
+            $collection,
+            collect($paths)->map(fn (string $path) => $ids[$path] ?? null)->filter(),
+        );
     }
 }

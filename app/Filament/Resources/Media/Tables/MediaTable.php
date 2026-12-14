@@ -10,6 +10,7 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Number;
 
@@ -18,6 +19,7 @@ class MediaTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('links'))
             ->columns([
                 ImageColumn::make('url')
                     ->label('Preview')
@@ -35,14 +37,22 @@ class MediaTable
                 TextColumn::make('size')
                     ->formatStateUsing(fn (?int $state): string => $state === null ? '-' : Number::fileSize($state))
                     ->sortable(),
-                TextColumn::make('mediable_type')
+                TextColumn::make('used_by')
                     ->label('Used By')
-                    ->formatStateUsing(fn (?string $state): string => $state ? class_basename($state) : '-'),
+                    ->state(fn (Media $record): array => $record->usageLabels())
+                    ->badge()
+                    ->placeholder('Unused'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable(),
             ])
             ->filters([
+                TernaryFilter::make('in_use')
+                    ->label('In use')
+                    ->queries(
+                        true: fn ($query) => $query->whereHas('links'),
+                        false: fn ($query) => $query->unused(),
+                    ),
                 SelectFilter::make('collection')
                     ->options(fn () => Media::query()
                         ->whereNotNull('collection')

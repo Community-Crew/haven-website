@@ -32,12 +32,11 @@ class MediaInfolist
                     ->placeholder('-'),
                 TextEntry::make('size')
                     ->formatStateUsing(fn (?int $state): string => $state === null ? '-' : Number::fileSize($state)),
-                TextEntry::make('mediable_type')
+                TextEntry::make('used_by')
                     ->label('Used By')
-                    ->formatStateUsing(fn (?string $state): string => $state ? class_basename($state) : '-'),
-                TextEntry::make('mediable_id')
-                    ->label('Used By ID')
-                    ->placeholder('-'),
+                    ->state(fn (Media $record): array => $record->usageLabels())
+                    ->listWithLineBreaks()
+                    ->placeholder('Unused'),
                 TextEntry::make('created_at')
                     ->dateTime(),
                 TextEntry::make('updated_at')

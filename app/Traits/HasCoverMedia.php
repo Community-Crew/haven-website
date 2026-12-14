@@ -6,22 +6,17 @@ use App\Models\Media;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 
 /**
- * A model's "cover image" is just a Media row whose mediable_* points back
- * at it, disambiguated from any other Media a model might accumulate (e.g.
- * rich-text attachments) by collection name. There's no FK column for it -
- * MediaCoverPicker reads/writes this relationship directly via the model's
- * morph class + key, the same way HasMediaAttachments already does for
- * rich-text columns.
+ * A model's "cover image" is the Media file linked to it in its cover
+ * collection (see HasMedia). The same file can be the cover of any number
+ * of records - MediaCoverPicker reads/writes this link.
  */
 trait HasCoverMedia
 {
+    use HasMedia;
+
     public function coverMedia(?string $collection = null): ?Media
     {
-        return Media::query()
-            ->where('mediable_type', $this->getMorphClass())
-            ->where('mediable_id', $this->getKey())
-            ->where('collection', $collection ?? $this->getCoverMediaCollection())
-            ->first();
+        return $this->mediaCollection($collection ?? $this->getCoverMediaCollection())->first();
     }
 
     public function getCoverMediaCollection(): string

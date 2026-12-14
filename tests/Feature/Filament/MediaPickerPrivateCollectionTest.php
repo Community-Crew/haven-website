@@ -41,16 +41,15 @@ beforeEach(function () {
         'disk' => 'hetzner',
         'path' => 'media/'.ReservationCheck::PHOTO_COLLECTION.'/resident.webp',
         'collection' => ReservationCheck::PHOTO_COLLECTION,
-        'mediable_type' => $this->check->getMorphClass(),
-        'mediable_id' => $this->check->id,
     ]);
+    $this->check->attachToMediaCollection(ReservationCheck::PHOTO_COLLECTION, [$this->checkPhoto->id]);
 });
 
 it('never links a resident check photo as a cover, even if its path is submitted', function () {
     MediaCoverPicker::sync($this->room, 'cover', RoomForm::COVER_COLLECTION, ['cover' => $this->checkPhoto->path]);
 
-    expect($this->checkPhoto->fresh()->mediable_id)->toBe($this->check->id)
-        ->and($this->checkPhoto->fresh()->mediable_type)->toBe($this->check->getMorphClass());
+    expect($this->room->coverMedia(RoomForm::COVER_COLLECTION))->toBeNull()
+        ->and($this->check->photos()->pluck('media.id')->all())->toBe([$this->checkPhoto->id]);
 });
 
 it('leaves resident check photos out of the cover library search', function () {
@@ -59,7 +58,7 @@ it('leaves resident check photos out of the cover library search', function () {
     expect($search)->not->toHaveKey($this->checkPhoto->path);
 });
 
-it('only links fresh uploads or the record\'s own photos in the gallery', function () {
+it('never links a resident check photo into a gallery', function () {
     $fresh = Media::create([
         'disk' => 'hetzner',
         'path' => 'media/'.Room::CHECKIN_EXAMPLE_COLLECTION.'/fresh.webp',
@@ -70,7 +69,6 @@ it('only links fresh uploads or the record\'s own photos in the gallery', functi
         'photos' => [$fresh->path, $this->checkPhoto->path],
     ]);
 
-    expect($fresh->fresh()->mediable_id)->toBe($this->room->id)
-        ->and($this->checkPhoto->fresh()->mediable_id)->toBe($this->check->id)
-        ->and($this->checkPhoto->fresh()->mediable_type)->toBe($this->check->getMorphClass());
+    expect($this->room->checkinExamplePhotos()->pluck('media.id')->all())->toBe([$fresh->id])
+        ->and($this->check->photos()->pluck('media.id')->all())->toBe([$this->checkPhoto->id]);
 });

@@ -101,9 +101,9 @@ class BackfillCoverImages extends Command
                 'path' => $path,
                 'collection' => $collection,
                 'name' => basename($path),
-                'mediable_type' => $model->getMorphClass(),
-                'mediable_id' => $model->getKey(),
             ]);
+
+            $model->syncMediaCollection($collection, [$media->id]);
 
             $created++;
 

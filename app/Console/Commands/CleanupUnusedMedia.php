@@ -29,8 +29,7 @@ class CleanupUnusedMedia extends Command
         $dryRun = (bool) $this->option('dry-run');
 
         $query = Media::query()
-            ->whereNull('mediable_type')
-            ->whereNull('mediable_id')
+            ->unused()
             ->where('updated_at', '<', now()->subDays($days));
 
         $count = $query->count();
