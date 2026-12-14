@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\MembershipStatus;
+use App\Enums\SubletEndReason;
 use App\Mail\ResidentMovedOutMail;
 use App\Models\Media;
 use App\Models\Membership;
@@ -11,6 +12,7 @@ use App\Models\Reservation;
 use App\Models\ReservationCheck;
 use App\Models\ReservationNote;
 use App\Models\SentEmail;
+use App\Models\Sublet;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Keycloak\KeycloakAdminService;
@@ -46,6 +48,11 @@ class ResidentOffboardingService
      */
     public function markMovedOut(User $user): bool
     {
+        // Callers may hold a stale copy: a unit handover loads everyone on
+        // the unit up front, and moving the resident out moves their
+        // subletter out too - they mustn't be moved out (and mailed) twice.
+        $user->refresh();
+
         if ($user->isFormerResident()) {
             return false;
         }
@@ -56,6 +63,8 @@ class ResidentOffboardingService
             // mail guard then drops because they're a former resident.
             $user->update([
                 'moved_out_at' => now(),
+                // Kept so an undo can put them back where they lived.
+                'previous_unit_id' => $user->unit_id,
                 'unit_id' => null,
                 'activated_at' => null,
                 // The tag or key goes back with the home.
@@ -70,7 +79,40 @@ class ResidentOffboardingService
                 ->whereDoesntHave('memberType', fn ($type) => $type->where('is_honorary', true))
                 ->get()
                 ->each(fn (Membership $membership) => $membership->update(['status' => MembershipStatus::ENDED]));
+
+            // Without the resident's tenancy there's nothing left to sublet.
+            $user->subletsOut()->open()->get()
+                ->each(fn (Sublet $sublet) => $this->endSublet($sublet, SubletEndReason::RESIDENT_MOVED_OUT));
         });
+
+        return true;
+    }
+
+    /**
+     * Ends a sublet (or cancels an unclaimed one). The subletter is moved
+     * out like any resident - access gone, one move-out notice, data
+     * anonymized after RETENTION_DAYS - and the resident's paused access
+     * comes back by itself. Returns whether anything changed.
+     */
+    public function endSublet(Sublet $sublet, SubletEndReason $reason): bool
+    {
+        if (! $sublet->isOpen()) {
+            return false;
+        }
+
+        $subletter = DB::transaction(function () use ($sublet, $reason) {
+            $sublet->update(['ended_at' => now(), 'end_reason' => $reason]);
+
+            $subletter = $sublet->subletter;
+
+            return $subletter && $this->markMovedOut($subletter) ? $subletter : null;
+        });
+
+        if ($subletter) {
+            // Can run inside a caller's transaction (a unit handover): only
+            // tell them once it has really happened.
+            DB::afterCommit(fn () => $this->sendMovedOutNotice($subletter));
+        }
 
         return true;
     }
@@ -120,9 +162,9 @@ class ResidentOffboardingService
     }
 
     /**
-     * Only possible before anonymization. Doesn't re-activate them - they
-     * still need a registration code (or an admin's "Activate Now") for a
-     * unit, same as anyone else.
+     * Only possible before anonymization. Puts them back in the unit they
+     * lived in, but doesn't re-activate them - that's still a registration
+     * code or an admin's "Activate Now", same as anyone else.
      */
     public function undoMoveOut(User $user): void
     {
@@ -130,7 +172,12 @@ class ResidentOffboardingService
             return;
         }
 
-        $user->update(['moved_out_at' => null, 'postal_address' => null]);
+        $user->update([
+            'moved_out_at' => null,
+            'postal_address' => null,
+            'unit_id' => $user->unit_id ?? $user->previous_unit_id,
+            'previous_unit_id' => null,
+        ]);
         $user->endBeneficiaryMemberships();
     }
 
@@ -222,6 +269,7 @@ class ResidentOffboardingService
             'postal_address' => null,
             'access_tag_hash' => null,
             'unit_id' => null,
+            'previous_unit_id' => null,
             'activated_at' => null,
             'privacy_policy_accepted_at' => null,
             'moved_out_at' => $user->moved_out_at ?? now(),

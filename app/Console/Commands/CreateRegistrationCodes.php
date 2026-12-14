@@ -30,7 +30,7 @@ class CreateRegistrationCodes extends Command
         Unit::all()->each(function (Unit $unit) use (&$subparUnits) {
             $registrationCodes = $unit->registrationCodes();
             $activeCodes = $registrationCodes->where('is_used', false);
-            $registeredUsers = $unit->users()->count();
+            $registeredUsers = $unit->tenants()->count();
             $unregisteredUsersPerUnit = $unit['max_residents'] - $registeredUsers;
 
             if ($unregisteredUsersPerUnit > 0 && $activeCodes->count() < $unregisteredUsersPerUnit) {

@@ -58,6 +58,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         'email',
         'keycloak_id',
         'unit_id',
+        'previous_unit_id',
         'activated_at',
         'locale',
         'theme',
@@ -242,6 +243,49 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * Sublets of their own unit they created, newest first.
+     */
+    public function subletsOut(): HasMany
+    {
+        return $this->hasMany(Sublet::class, 'resident_id')->latest();
+    }
+
+    /**
+     * The sublet they live in as subletter, while it lasts.
+     */
+    public function subletIn(): HasOne
+    {
+        return $this->hasOne(Sublet::class, 'subletter_id')->whereNull('ended_at');
+    }
+
+    public function openSubletOut(): ?Sublet
+    {
+        return $this->subletsOut()->open()->first();
+    }
+
+    /**
+     * Their unit is sublet right now, so their own access is paused.
+     */
+    public function pausingSublet(): ?Sublet
+    {
+        return $this->subletsOut()->running()->first();
+    }
+
+    public function isSubletter(): bool
+    {
+        return $this->subletIn()->exists();
+    }
+
+    /**
+     * Where they lived before being marked as moved out - only kept until
+     * that's undone or their data is anonymized.
+     */
+    public function previousUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'previous_unit_id');
     }
 
     public function groups(): BelongsToMany

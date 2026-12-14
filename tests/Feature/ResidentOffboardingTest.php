@@ -109,6 +109,25 @@ it('can undo a move-out before anonymization', function () {
         ->and($this->resident->fresh()->isFormerResident())->toBeFalse();
 });
 
+it('remembers their unit while moved out and puts them back in it on undo', function () {
+    $this->offboarding->markMovedOut($this->resident);
+
+    expect($this->resident->fresh()->unit_id)->toBeNull()
+        ->and($this->resident->fresh()->previous_unit_id)->toBe($this->unit->id);
+
+    $this->offboarding->undoMoveOut($this->resident->fresh());
+
+    expect($this->resident->fresh()->unit_id)->toBe($this->unit->id)
+        ->and($this->resident->fresh()->previous_unit_id)->toBeNull();
+});
+
+it('forgets their previous unit once anonymized', function () {
+    $this->offboarding->markMovedOut($this->resident);
+    $this->offboarding->anonymize($this->resident->fresh());
+
+    expect($this->resident->fresh()->previous_unit_id)->toBeNull();
+});
+
 it('anonymizes everything personal but keeps reservations for statistics', function () {
     $reservation = Reservation::create([
         'name' => 'Sanne\'s verjaardag', 'start_at' => now()->subMonths(2), 'end_at' => now()->subMonths(2)->addHours(3),
@@ -202,7 +221,8 @@ it('cancels a move-out when they activate on another unit', function () {
 
     expect($response->status())->toBe(200)
         ->and($this->resident->fresh()->moved_out_at)->toBeNull()
-        ->and($this->resident->fresh()->unit_id)->toBe($newUnit->id);
+        ->and($this->resident->fresh()->unit_id)->toBe($newUnit->id)
+        ->and($this->resident->fresh()->previous_unit_id)->toBeNull();
 });
 
 it('lists deactivated past residents and long-inactive ones for review', function () {

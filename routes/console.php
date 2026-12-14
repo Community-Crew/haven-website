@@ -14,6 +14,9 @@ Schedule::command('app:cleanup-unused-media')->daily();
 // (ResidentOffboardingService::RETENTION_DAYS) is over.
 Schedule::command('app:anonymize-former-residents')->daily();
 
+// A sublet's ends_on is its last day; it ends the night after.
+Schedule::command('app:end-expired-sublets')->daily();
+
 // The 1-hour post-end check-out grace period (ReservationCheckService::
 // CHECK_OUT_GRACE_HOURS) needs checking well inside that hour, not once a
 // day, so a miss doesn't sit unresolved for hours before an admin notices.

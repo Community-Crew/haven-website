@@ -27,6 +27,7 @@ class OverRegistrationOverview extends StatsOverviewWidget
             max_residents < (
                 SELECT COUNT(*) FROM users
                 WHERE users.unit_id = units.id
+                AND '.Unit::NOT_A_SUBLETTER_SQL.'
             )
         ')->count();
 

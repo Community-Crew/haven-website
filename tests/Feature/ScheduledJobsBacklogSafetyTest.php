@@ -2,12 +2,15 @@
 
 use App\Console\Commands\AutoRejectMissedCheckouts;
 use App\Enums\CheckVerificationStatus;
+use App\Enums\SubletEndReason;
 use App\Models\Media;
 use App\Models\Membership;
 use App\Models\MemberType;
 use App\Models\Reservation;
 use App\Models\ReservationCheck;
 use App\Models\Room;
+use App\Models\Sublet;
+use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
@@ -92,6 +95,20 @@ function seedHistory(): void
             'keycloak_id' => "kc-moved-out-{$i}",
             'locale' => 'nl',
             'moved_out_at' => now()->subMonths(4),
+        ]);
+    }
+
+    // Sublets: one that ended long ago and one still running. Only a sublet
+    // past its last day and not yet ended may move its subletter out (and
+    // mail them) - those can't predate end-expired-sublets itself.
+    $unit = Unit::create(['building' => 'Pollux', 'floor' => '1', 'unit' => '1', 'max_residents' => 1]);
+    $tenant = User::factory()->create(['email' => 'sublet-tenant@example.com', 'keycloak_id' => 'kc-sublet-tenant', 'unit_id' => $unit->id, 'activated_at' => now()->subYears(2)]);
+    foreach ([[now()->subYear(), now()->subMonths(6), now()->subMonths(6)], [now()->subMonth(), now()->addMonth(), null]] as $i => [$startsOn, $endsOn, $endedAt]) {
+        $subletter = User::factory()->create(['email' => "subletter-{$i}@example.com", 'keycloak_id' => "kc-subletter-{$i}", 'unit_id' => $endedAt ? null : $unit->id, 'activated_at' => $endedAt ? null : $startsOn]);
+        Sublet::create([
+            'unit_id' => $unit->id, 'resident_id' => $tenant->id, 'subletter_id' => $subletter->id,
+            'starts_on' => $startsOn, 'ends_on' => $endsOn, 'claimed_at' => $startsOn,
+            'ended_at' => $endedAt, 'end_reason' => $endedAt ? SubletEndReason::EXPIRED : null,
         ]);
     }
 
