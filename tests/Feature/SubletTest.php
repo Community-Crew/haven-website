@@ -56,9 +56,24 @@ function subletMailsTo(string $email): array
 it('gives a resident a one-time sublet code', function () {
     $response = ($this->createSublet)()->assertCreated();
 
-    expect($response->json('data.code'))->toStartWith('SUB-')
+    expect($response->json('data.code'))->toMatch('/^[0-9A-F]{4}-[0-9A-F]{4}$/')
         ->and($response->json('data.claimed'))->toBeFalse()
         ->and(Sublet::first()->unit_id)->toBe($this->unit->id);
+});
+
+it('accepts a sublet code typed the way the app formats it', function () {
+    $code = ($this->createSublet)()->json('data.code');
+
+    // ActivateView strips everything but letters/digits, uppercases and
+    // re-inserts the dash after four characters: max 9 characters.
+    $asTheAppSendsIt = (function (string $value): string {
+        $cleaned = substr(strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $value)), 0, 8);
+
+        return strlen($cleaned) > 4 ? substr($cleaned, 0, 4).'-'.substr($cleaned, 4) : $cleaned;
+    })(strtolower(str_replace('-', ' ', $code)));
+
+    expect($asTheAppSendsIt)->toBe($code);
+    ($this->claim)($asTheAppSendsIt)->assertOk();
 });
 
 it('only lets residents sublet, once at a time', function () {

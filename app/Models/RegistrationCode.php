@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ActivationCode;
 use App\Traits\Auditable;
 use Database\Factories\RegistrationCodeFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,15 +29,7 @@ class RegistrationCode extends Model
     protected static function booted(): void
     {
         static::creating(function (RegistrationCode $registrationCode) {
-            // Deliberately not fake()->regexify(...) here: fakerphp/faker is
-            // require-dev only, so calling it from application code (rather
-            // than a factory/seeder) fatals in production once `composer
-            // install --no-dev` has stripped it out.
-            $registrationCode->code = sprintf(
-                '%s-%s',
-                strtoupper(bin2hex(random_bytes(2))),
-                strtoupper(bin2hex(random_bytes(2))),
-            );
+            $registrationCode->code = ActivationCode::generate();
         });
     }
 

@@ -30,7 +30,7 @@ class SubletResource extends JsonResource
              * One-time code for the subletter to activate their account
              * with. Only shown to the resident, and only until it's used.
              *
-             * @example SUB-3F9A-0C21
+             * @example 3F9A-0C21
              */
             'code' => $this->when($isResident && $this->subletter_id === null, $this->code),
             /**

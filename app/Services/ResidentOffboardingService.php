@@ -83,6 +83,12 @@ class ResidentOffboardingService
             // Without the resident's tenancy there's nothing left to sublet.
             $user->subletsOut()->open()->get()
                 ->each(fn (Sublet $sublet) => $this->endSublet($sublet, SubletEndReason::RESIDENT_MOVED_OUT));
+
+            // A subletter leaving ends their sublet, so the resident's
+            // paused access comes back.
+            if ($sublet = $user->subletIn()->first()) {
+                $this->endSublet($sublet, SubletEndReason::SUBLETTER_LEFT);
+            }
         });
 
         return true;
@@ -151,14 +157,50 @@ class ResidentOffboardingService
         return ['code' => $code, 'moved_out' => $movedOut];
     }
 
-    public function sendMovedOutNotice(User $user): void
+    public function sendMovedOutNotice(User $user, bool $requestedByUser = false): void
     {
         // It announces their data's removal, which doesn't apply to them.
         if ($user->hasRetainedMembership()) {
             return;
         }
 
-        Mail::to($user)->send(new ResidentMovedOutMail($user));
+        Mail::to($user)->send(new ResidentMovedOutMail($user, $requestedByUser));
+    }
+
+    /**
+     * Someone deleting their own account from the app. Same path as moving
+     * out - access gone now, data anonymized after RETENTION_DAYS, which the
+     * board can still undo - but every open membership ends too, including
+     * the beneficiary/honorary ones that would otherwise keep their data.
+     */
+    public function deleteAccountOnRequest(User $user): void
+    {
+        // Already anonymized, or already waiting for it with nothing left
+        // keeping their data: asking again changes nothing (and mails nobody).
+        if ($user->anonymized_at
+            || ($user->isFormerResident() && ! $user->memberships()->whereIn('status', MembershipStatus::open())->exists())) {
+            return;
+        }
+
+        DB::transaction(function () use ($user) {
+            // Ended first and silently: the deletion mail below is the only
+            // one they get. Through the model, so MembershipObserver still
+            // ends board positions and updates a wallet pass.
+            $user->memberships()
+                ->whereIn('status', MembershipStatus::open())
+                ->get()
+                ->each(function (Membership $membership) {
+                    $membership->notifiesMember = false;
+                    $membership->update([
+                        'status' => MembershipStatus::ENDED,
+                        'ended_at' => $membership->ended_at ?? now()->toDateString(),
+                    ]);
+                });
+
+            $this->markMovedOut($user);
+        });
+
+        $this->sendMovedOutNotice($user->refresh(), requestedByUser: true);
     }
 
     /**

@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\Room\RoomRulesController;
 use App\Http\Controllers\Api\Room\RoomShowController;
 use App\Http\Controllers\Api\Sublet\SubletEndController;
 use App\Http\Controllers\Api\Sublet\SubletStoreController;
+use App\Http\Controllers\Api\User\AccountDeleteController;
 use App\Http\Controllers\Api\User\ActivateAccountController;
 use App\Http\Controllers\Api\User\MembershipApplicationController;
 use App\Http\Controllers\Api\User\MembershipDocumentsController;
@@ -72,6 +73,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])->group(function () {
     // User
     Route::get('/user', UserController::class)->name('user.show');
+    // Deliberately outside every gate below: anyone - paused, moved out,
+    // not yet activated, policy not accepted - can delete their account.
+    Route::delete('/user', AccountDeleteController::class)->name('user.destroy')
+        ->middleware('throttle:reservation-writes');
 
     // Outside the activation/privacy-policy gate below, so the language can
     // be switched on those screens too.

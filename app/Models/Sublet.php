@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SubletEndReason;
+use App\Support\ActivationCode;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -22,8 +23,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Sublet extends Model
 {
     use Auditable;
-
-    public const CODE_PREFIX = 'SUB';
 
     protected $fillable = [
         'unit_id',
@@ -48,13 +47,9 @@ class Sublet extends Model
     protected static function booted(): void
     {
         static::creating(function (Sublet $sublet) {
-            // random_bytes rather than fake(): faker is require-dev only.
-            $sublet->code ??= sprintf(
-                '%s-%s-%s',
-                self::CODE_PREFIX,
-                strtoupper(bin2hex(random_bytes(2))),
-                strtoupper(bin2hex(random_bytes(2))),
-            );
+            // Same shape as a registration code: the app's activation
+            // screen only accepts XXXX-XXXX.
+            $sublet->code ??= ActivationCode::generate();
         });
     }
 
