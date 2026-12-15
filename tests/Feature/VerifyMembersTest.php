@@ -40,7 +40,7 @@ function readyApplicant(string $name, ?string $acceptedAt = null, array $user = 
 {
     $applicant = verifyTestUser([
         'name' => $name,
-        'phone' => '+31612345678',
+        'phone' => '+31631415926',
         'birth_date' => '1999-04-12',
         'activated_at' => now(),
         ...$user,
@@ -122,7 +122,7 @@ it('rejects, skips and lets you pick whoever is at the table', function () {
 it('never puts your own application in front of you', function () {
     $own = Membership::create(['user_id' => $this->board->id, 'status' => MembershipStatus::PENDING]);
     $own->forceFill(['documents_accepted_at' => now()])->save();
-    $this->board->update(['phone' => '+31612345678', 'birth_date' => '1990-01-01']);
+    $this->board->update(['phone' => '+31631415926', 'birth_date' => '1990-01-01']);
 
     Livewire::test(VerifyMembers::class)
         ->assertSet('membershipId', null)
@@ -133,7 +133,7 @@ it('never puts your own application in front of you', function () {
 });
 
 it('lists applications still waiting on the applicant, with what is missing', function () {
-    $applicant = verifyTestUser(['name' => 'Halfway', 'phone' => '+31612345678']);
+    $applicant = verifyTestUser(['name' => 'Halfway', 'phone' => '+31631415926']);
     Membership::create(['user_id' => $applicant->id, 'status' => MembershipStatus::PENDING]);
 
     Livewire::test(VerifyMembers::class)

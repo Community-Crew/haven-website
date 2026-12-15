@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\Reservation;
 use App\Models\Room;
 use App\Services\ProofOfWork;
 use App\Services\RoomRulesService;
+use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -49,6 +50,13 @@ class StoreReservationRequest extends FormRequest
     public function after(): array
     {
         return [
+            // Before anything else, so the app can ask for the number and
+            // resubmit without having used up a challenge.
+            function (Validator $validator) {
+                if (! Phone::isReal($this->user()->phone)) {
+                    $validator->errors()->add('phone', 'phone_required');
+                }
+            },
             // Ahead of the proof of work, so that having to re-accept changed
             // rules doesn't use up the challenge.
             function (Validator $validator) {

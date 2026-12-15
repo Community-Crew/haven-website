@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\User;
 
 use App\Http\Requests\Api\BaseApiRequest;
+use App\Support\Phone;
 use App\Support\PostalAddress;
 
 class ApplyForMembershipRequest extends BaseApiRequest
@@ -20,7 +21,7 @@ class ApplyForMembershipRequest extends BaseApiRequest
              *
              * @example 0612345678
              */
-            'phone' => ['required', 'string', 'phone:INTERNATIONAL,NL'],
+            'phone' => ['required', 'string', Phone::rule()],
             /**
              * Birth date.
              *

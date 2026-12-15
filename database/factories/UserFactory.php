@@ -24,6 +24,13 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            // Reserving needs a real one (Phone::isReal()).
+            'phone' => '+31631415926',
         ];
+    }
+
+    public function withoutPhone(): static
+    {
+        return $this->state(['phone' => null]);
     }
 }

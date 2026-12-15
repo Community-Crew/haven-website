@@ -35,7 +35,8 @@ class ReservationService
 
             $reservation = Reservation::create([
                 'name' => $data['name'],
-                'share_name' => $data['share_name'],
+                // The API field is share_name, the column share_user.
+                'share_user' => (bool) $data['share_name'],
                 'room_id' => $roomId,
                 'user_id' => auth()->id(),
                 'organisation_id' => $data['organisation'] ?? null,
@@ -67,7 +68,8 @@ class ReservationService
 
             $reservation->update([
                 'name' => $data['name'],
-                'share_name' => $data['share_name'],
+                // The API field is share_name, the column share_user.
+                'share_user' => (bool) $data['share_name'],
                 'room_id' => $roomId,
                 'organisation_id' => $data['organisation'] ?? null,
                 'start_at' => $start,

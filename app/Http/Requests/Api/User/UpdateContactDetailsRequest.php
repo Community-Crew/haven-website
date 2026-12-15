@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\User;
 
 use App\Http\Requests\Api\BaseApiRequest;
+use App\Support\Phone;
 use App\Support\PostalAddress;
 use Illuminate\Validation\Validator;
 
@@ -17,11 +18,12 @@ class UpdateContactDetailsRequest extends BaseApiRequest
     {
         return [
             /**
-             * Phone number; Dutch unless it has a country code.
+             * Phone number; Dutch unless it has a country code (+44...).
+             * Must be a real mobile or fixed-line number.
              *
              * @example 0612345678
              */
-            'phone' => ['sometimes', 'required', 'string', 'phone:INTERNATIONAL,NL'],
+            'phone' => ['sometimes', 'required', 'string', Phone::rule()],
             /**
              * Birth date, members only.
              *

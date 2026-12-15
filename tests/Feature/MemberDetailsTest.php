@@ -63,7 +63,7 @@ function application(array $overrides = []): array
     [$statutes, $rules] = [MembershipDocument::current('statutes'), MembershipDocument::current('rules')];
 
     return [
-        'phone' => '06 12345678',
+        'phone' => '06 31415926',
         'birth_date' => '1999-04-12',
         'statutes_document_id' => $statutes?->id ?? 0,
         'rules_document_id' => $rules?->id ?? 0,
@@ -84,15 +84,15 @@ function boardMember(): User
 }
 
 it('stores the phone number in E.164, encrypted and outside the audit log', function () {
-    $this->patchJson('/api/v1/user/contact-details', ['phone' => '06 12345678'])
+    $this->patchJson('/api/v1/user/contact-details', ['phone' => '06 31415926'])
         ->assertOk()
-        ->assertJsonPath('data.phone', '+31612345678');
+        ->assertJsonPath('data.phone', '+31631415926');
 
     $raw = DB::table('users')->where('id', $this->user->id)->value('phone');
     $log = Activity::all()->map(fn ($activity) => json_encode($activity->toArray()))->implode("\n");
 
-    expect($raw)->not->toContain('612345678')
-        ->and($log)->not->toContain('612345678');
+    expect($raw)->not->toContain('631415926')
+        ->and($log)->not->toContain('631415926');
 });
 
 it('rejects an invalid phone number', function () {
@@ -114,7 +114,7 @@ it('only lets members change a birth date on their profile', function () {
 
 it('locks the birth date once the board checked the ID', function () {
     $membership = pendingMembership($this->user);
-    $this->user->update(['phone' => '+31612345678', 'birth_date' => '1999-04-12']);
+    $this->user->update(['phone' => '+31631415926', 'birth_date' => '1999-04-12']);
     $membership->markIdentityVerified(boardMember());
 
     $this->patchJson('/api/v1/user/contact-details', ['birth_date' => '2000-01-01'])
@@ -124,7 +124,7 @@ it('locks the birth date once the board checked the ID', function () {
 });
 
 it('requires a phone number to activate', function () {
-    $this->user->update(['activated_at' => null]);
+    $this->user->update(['activated_at' => null, 'phone' => null]);
     $unit = Unit::create(['building' => 'Castor', 'floor' => '3', 'unit' => '2', 'max_residents' => 1]);
     $code = $unit->registrationCodes()->create([]);
 
@@ -132,10 +132,10 @@ it('requires a phone number to activate', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors('phone');
 
-    $this->postJson('/api/v1/user/activate', ['code' => $code->code, 'phone' => '0612345678'])
+    $this->postJson('/api/v1/user/activate', ['code' => $code->code, 'phone' => '0631415926'])
         ->assertOk();
 
-    expect($this->user->fresh()->phone)->toBe('+31612345678');
+    expect($this->user->fresh()->phone)->toBe('+31631415926');
 });
 
 it('lets a resident apply and records the exact documents they accepted', function () {
@@ -148,7 +148,7 @@ it('lets a resident apply and records the exact documents they accepted', functi
 
     $this->postJson('/api/v1/user/membership-application', application())
         ->assertCreated()
-        ->assertJsonPath('data.phone', '+31612345678')
+        ->assertJsonPath('data.phone', '+31631415926')
         ->assertJsonPath('data.membership.status', 'pending')
         ->assertJsonPath('data.membership.documents_accepted', true)
         ->assertJsonPath('data.membership.identity_verified', false);
@@ -233,7 +233,7 @@ function beneficiary(User $user, MembershipStatus $status = MembershipStatus::AC
     $user->update([
         'activated_at' => null,
         'moved_out_at' => now()->subYear(),
-        'phone' => '+31612345678',
+        'phone' => '+31631415926',
         'birth_date' => '1999-04-12',
         'postal_address' => ['line' => 'Voorbeeldstraat 1', 'postal_code' => '1234 AB', 'city' => 'Eindhoven', 'country' => 'NL'],
     ]);
@@ -292,7 +292,7 @@ it('does not anonymize an open beneficiary', function () {
     $this->artisan('app:anonymize-former-residents')->assertSuccessful();
 
     expect($this->user->fresh()->anonymized_at)->toBeNull()
-        ->and($this->user->fresh()->phone)->toBe('+31612345678')
+        ->and($this->user->fresh()->phone)->toBe('+31631415926')
         ->and($membership->fresh()->status)->toBe(MembershipStatus::ACTIVE);
 });
 
@@ -438,7 +438,7 @@ it('restarts the retention period when an erelid ends after moving out', functio
 });
 
 it('keeps an erelid when they activate on a new unit', function () {
-    $this->user->update(['activated_at' => null, 'moved_out_at' => now(), 'phone' => '+31612345678']);
+    $this->user->update(['activated_at' => null, 'moved_out_at' => now(), 'phone' => '+31631415926']);
     $membership = Membership::create([
         'user_id' => $this->user->id,
         'member_type_id' => MemberType::where('is_honorary', true)->sole()->id,
@@ -522,7 +522,7 @@ it('shows the next step and puts ready applications first', function () {
 it('lets the board link a tag without touching other details', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $this->actingAs(boardMember());
-    $this->user->update(['phone' => '+31612345678', 'birth_date' => '1999-04-12']);
+    $this->user->update(['phone' => '+31631415926', 'birth_date' => '1999-04-12']);
 
     Livewire::test(EditUser::class, ['record' => $this->user->getRouteKey()])
         ->fillForm(['access_tag_hash' => '04:a1:b2:c3'])
@@ -531,7 +531,7 @@ it('lets the board link a tag without touching other details', function () {
 
     expect($this->user->fresh())
         ->access_tag_hash->toBe(User::hashAccessTag('04A1B2C3'))
-        ->phone->toBe('+31612345678')
+        ->phone->toBe('+31631415926')
         ->birth_date->toBe('1999-04-12');
 });
 
@@ -647,7 +647,7 @@ it('lets a subletter apply for membership, ending it with the sublet like any re
     $subletter = User::factory()->create(['email' => 'subletter@example.com', 'keycloak_id' => 'kc-subletter']);
 
     $sublet = app(SubletService::class)->create($resident, now(), now()->addMonths(4));
-    app(SubletService::class)->claim($sublet, $subletter, ['phone' => '+31687654321']);
+    app(SubletService::class)->claim($sublet, $subletter, ['phone' => '+31627182818']);
 
     $this->actingAs($subletter->fresh())
         ->postJson('/api/v1/user/membership-application', application())

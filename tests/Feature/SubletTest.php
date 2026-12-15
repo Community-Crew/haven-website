@@ -31,7 +31,7 @@ beforeEach(function () {
 
     $this->resident = User::factory()->create([
         'name' => 'Noor Bakker', 'email' => 'noor@example.com', 'keycloak_id' => 'kc-noor', 'locale' => 'en',
-        'unit_id' => $this->unit->id, 'activated_at' => now()->subYear(), 'phone' => '+31612345678',
+        'unit_id' => $this->unit->id, 'activated_at' => now()->subYear(), 'phone' => '+31631415926',
     ]);
 
     $this->subletter = User::factory()->create([
@@ -45,7 +45,7 @@ beforeEach(function () {
     ]);
 
     $this->claim = fn (string $code, ?User $user = null) => $this->actingAs($user ?? $this->subletter)
-        ->postJson('/api/v1/user/activate', ['code' => $code, 'phone' => '0687654321']);
+        ->postJson('/api/v1/user/activate', ['code' => $code, 'phone' => '0627182818']);
 });
 
 function subletMailsTo(string $email): array
