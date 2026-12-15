@@ -11,6 +11,7 @@ use App\Models\Membership;
 use App\Models\MembershipDocument;
 use App\Models\Sublet;
 use App\Models\User;
+use App\Services\PhoneVerificationService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\RichEditor;
 use Filament\Notifications\Notification;
@@ -71,6 +72,26 @@ class ListUsers extends ListRecords
                     AppSetting::set(AppSetting::MEMBERSHIP_APPLICATIONS_OPEN, $open);
 
                     Notification::make()->title($open ? 'Membership applications opened' : 'Membership applications closed')->success()->send();
+                }),
+            Action::make('togglePhoneVerification')
+                ->label(fn () => AppSetting::phoneVerificationRequired() ? 'Phone verification: required' : 'Phone verification: optional')
+                ->icon(Heroicon::DevicePhoneMobile)
+                ->color('gray')
+                ->visible(fn () => (bool) Auth::user()?->can('Update:Membership'))
+                ->requiresConfirmation()
+                ->modalHeading(fn () => AppSetting::phoneVerificationRequired() ? 'Make phone verification optional?' : 'Require phone verification?')
+                ->modalDescription(fn () => AppSetting::phoneVerificationRequired()
+                    ? 'Residents can reserve again with any real-looking phone number.'
+                    : (app(PhoneVerificationService::class)->enabled()
+                        ? 'Residents can only reserve after verifying their phone number over WhatsApp. The app asks them to when they try to reserve.'
+                        : 'WhatsApp isn\'t set up on the server (WHATSAPP_NUMBER / WHATSAPP_APP_SECRET), so nobody could verify - turn this on once it is.'))
+                ->modalSubmitAction(fn ($action) => $action->disabled(! AppSetting::phoneVerificationRequired() && ! app(PhoneVerificationService::class)->enabled()))
+                ->modalSubmitActionLabel(fn () => AppSetting::phoneVerificationRequired() ? 'Make optional' : 'Require')
+                ->action(function () {
+                    $required = ! AppSetting::phoneVerificationRequired();
+                    AppSetting::set(AppSetting::PHONE_VERIFICATION_REQUIRED, $required);
+
+                    Notification::make()->title($required ? 'Phone verification required' : 'Phone verification optional')->success()->send();
                 }),
             Action::make('membershipDocuments')
                 ->label('Statutes & house rules')

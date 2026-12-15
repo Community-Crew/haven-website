@@ -19,4 +19,22 @@ return [
         'admin_client_id' => env('KEYCLOAK_ADMIN_CLIENT_ID'),
         'admin_client_secret' => env('KEYCLOAK_ADMIN_CLIENT_SECRET'),
     ],
+
+    /*
+     * WhatsApp Cloud API, for verifying phone numbers: the resident sends a
+     * code to Haven's number (see PhoneVerificationService). Without
+     * WHATSAPP_NUMBER and WHATSAPP_APP_SECRET the feature is off.
+     */
+    'whatsapp' => [
+        // Haven's WhatsApp number, digits only with country code (31612345678).
+        'number' => env('WHATSAPP_NUMBER'),
+        // Meta app secret, to check the webhook's X-Hub-Signature-256.
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        // Chosen by us, entered in Meta's webhook settings.
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+        // For the confirmation reply. Optional: verification works without.
+        'access_token' => env('WHATSAPP_ACCESS_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v23.0'),
+    ],
 ];

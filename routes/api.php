@@ -31,11 +31,13 @@ use App\Http\Controllers\Api\User\AccountDeleteController;
 use App\Http\Controllers\Api\User\ActivateAccountController;
 use App\Http\Controllers\Api\User\MembershipApplicationController;
 use App\Http\Controllers\Api\User\MembershipDocumentsController;
+use App\Http\Controllers\Api\User\PhoneVerificationStartController;
 use App\Http\Controllers\Api\User\ReservationController;
 use App\Http\Controllers\Api\User\UserContactDetailsUpdateController;
 use App\Http\Controllers\Api\User\UserController;
 use App\Http\Controllers\Api\User\UserSettingsShowController;
 use App\Http\Controllers\Api\User\UserSettingsUpdateController;
+use App\Http\Controllers\Api\Webhook\WhatsAppWebhookController;
 use App\Http\Middleware\EnsureUserAcceptedPrivacyPolicy;
 use App\Http\Middleware\EnsureUserCanManageMembership;
 use App\Http\Middleware\EnsureUserIsActivated;
@@ -47,6 +49,9 @@ Route::get('/ping', function () {
 });
 
 Route::get('/health', HealthShowController::class)->name('api.health');
+
+Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('api.webhooks.whatsapp.verify');
+Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->name('api.webhooks.whatsapp.receive');
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     // Rooms
@@ -92,6 +97,8 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
     // Also open to former residents, who can stay on as a beneficiary.
     Route::middleware([EnsureUserAcceptedPrivacyPolicy::class, EnsureUserCanManageMembership::class])->group(function () {
         Route::patch('/user/contact-details', UserContactDetailsUpdateController::class)->name('user.contact-details.update')
+            ->middleware('throttle:reservation-writes');
+        Route::post('/user/phone-verification', PhoneVerificationStartController::class)->name('user.phone-verification.start')
             ->middleware('throttle:reservation-writes');
         Route::get('/membership-documents', MembershipDocumentsController::class)->name('membership-documents.index')
             ->middleware('throttle:reservation-reads');

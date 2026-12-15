@@ -22,7 +22,10 @@ class UserInfolist
                             ->label('Email address'),
                         TextEntry::make('phone')
                             ->label('Phone number')
-                            ->placeholder('-'),
+                            ->placeholder('-')
+                            ->helperText(fn ($record) => $record->phone_verified_at
+                                ? 'Verified over WhatsApp on '.$record->phone_verified_at->format('d-m-Y').'.'
+                                : 'Not verified.'),
                         TextEntry::make('birth_date')
                             ->date('d-m-Y')
                             ->placeholder('-'),

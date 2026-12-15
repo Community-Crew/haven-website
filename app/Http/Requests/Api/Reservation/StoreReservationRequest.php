@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\Reservation;
 
+use App\Models\AppSetting;
 use App\Models\Room;
 use App\Services\ProofOfWork;
 use App\Services\RoomRulesService;
@@ -53,8 +54,14 @@ class StoreReservationRequest extends FormRequest
             // Before anything else, so the app can ask for the number and
             // resubmit without having used up a challenge.
             function (Validator $validator) {
-                if (! Phone::isReal($this->user()->phone)) {
-                    $validator->errors()->add('phone', 'phone_required');
+                $user = $this->user();
+
+                if (! $user->hasUsablePhone()) {
+                    // phone_unverified: the number is fine, it only still
+                    // has to be verified over WhatsApp.
+                    $validator->errors()->add('phone', AppSetting::phoneVerificationRequired() && Phone::isReal($user->phone)
+                        ? 'phone_unverified'
+                        : 'phone_required');
                 }
             },
             // Ahead of the proof of work, so that having to re-accept changed

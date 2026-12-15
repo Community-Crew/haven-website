@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\MembershipStatus;
 use App\Services\ResidentOffboardingService;
+use App\Support\Phone;
 use App\Traits\Auditable;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
@@ -66,6 +67,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         'moved_out_at',
         'anonymized_at',
         'phone',
+        'phone_verified_at',
         'birth_date',
         'access_tag_hash',
         'postal_address',
@@ -76,6 +78,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         'phone' => 'encrypted',
         // Y-m-d string: there's no encrypted date cast.
         'birth_date' => 'encrypted',
+        'phone_verified_at' => 'datetime',
         'activated_at' => 'datetime',
         'privacy_policy_accepted_at' => 'datetime',
         'moved_out_at' => 'datetime',
@@ -107,6 +110,32 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         $normalized = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $tag));
 
         return hash_hmac('sha256', $normalized, (string) config('app.key'));
+    }
+
+    protected static function booted(): void
+    {
+        // A verification is for one number: changing it (or clearing it on
+        // offboarding) needs a new one, unless the change is the
+        // verification itself (PhoneVerificationService sets both).
+        static::saving(function (User $user) {
+            if ($user->isDirty('phone') && ! $user->isDirty('phone_verified_at')) {
+                $user->phone_verified_at = null;
+            }
+        });
+    }
+
+    /**
+     * Good enough to reserve with: verified over WhatsApp (which trumps the
+     * made-up-number check - someone can really have 06 12345678), or, while
+     * verification isn't required, at least a real-looking number.
+     */
+    public function hasUsablePhone(): bool
+    {
+        if ($this->phone_verified_at && filled($this->phone)) {
+            return true;
+        }
+
+        return ! AppSetting::phoneVerificationRequired() && Phone::isReal($this->phone);
     }
 
     public function hasCompleteMemberDetails(): bool
