@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Users\Schemas;
 use App\Models\RegistrationCode;
 use App\Models\Unit;
 use App\Models\User;
+use App\Support\Phone;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -15,7 +16,6 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Size;
-use Propaganistas\LaravelPhone\PhoneNumber;
 use Spatie\Permission\Models\Role;
 
 class UserForm
@@ -36,9 +36,9 @@ class UserForm
                     // Hidden attributes don't reach the form by themselves,
                     // and saving an empty field would wipe the value.
                     ->formatStateUsing(fn (?User $record) => $record?->phone)
-                    ->rule('phone:INTERNATIONAL,NL')
+                    ->rule(Phone::rule())
                     ->dehydrateStateUsing(fn (?string $state) => filled($state)
-                        ? (new PhoneNumber($state, 'NL'))->formatE164()
+                        ? Phone::normalize($state)
                         : null),
                 DatePicker::make('birth_date')
                     ->formatStateUsing(fn (?User $record) => $record?->birth_date)

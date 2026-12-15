@@ -7,10 +7,10 @@ use App\Mail\AccountActivatedMail;
 use App\Models\RegistrationCode;
 use App\Models\Sublet;
 use App\Services\SubletService;
+use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
-use Propaganistas\LaravelPhone\PhoneNumber;
 use Symfony\Component\HttpFoundation\Response;
 
 class ActivateAccountController extends Controller
@@ -23,7 +23,7 @@ class ActivateAccountController extends Controller
         $request->validate([
             'code' => ['required', 'string'],
             // Someone re-activating on a new unit already gave theirs.
-            'phone' => [$request->user()->phone ? 'nullable' : 'required', 'string', 'phone:INTERNATIONAL,NL'],
+            'phone' => [Phone::isReal($request->user()->phone) ? 'nullable' : 'required', 'string', Phone::rule()],
         ]);
 
         $code = strtoupper(trim($request->code));
@@ -51,7 +51,7 @@ class ActivateAccountController extends Controller
         }
 
         $phone = $request->filled('phone')
-            ? (new PhoneNumber($request->input('phone'), 'NL'))->formatE164()
+            ? Phone::normalize($request->input('phone'))
             : $user->phone;
 
         if ($sublet) {

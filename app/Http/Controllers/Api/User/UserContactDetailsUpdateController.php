@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Api\User;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\User\UpdateContactDetailsRequest;
 use App\Http\Resources\Api\UserProfileResource;
+use App\Support\Phone;
 use App\Support\PostalAddress;
 use Dedoc\Scramble\Attributes\Group;
-use Propaganistas\LaravelPhone\PhoneNumber;
 
 class UserContactDetailsUpdateController extends Controller
 {
@@ -22,7 +22,7 @@ class UserContactDetailsUpdateController extends Controller
         $details = $request->validated();
 
         if (isset($details['phone'])) {
-            $details['phone'] = (new PhoneNumber($details['phone'], 'NL'))->formatE164();
+            $details['phone'] = Phone::normalize($details['phone']);
         }
 
         if (isset($details['postal_address'])) {

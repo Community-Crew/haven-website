@@ -11,11 +11,11 @@ use App\Models\Membership;
 use App\Models\MembershipDocument;
 use App\Models\MemberType;
 use App\Models\User;
+use App\Support\Phone;
 use App\Support\PostalAddress;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
-use Propaganistas\LaravelPhone\PhoneNumber;
 use Symfony\Component\HttpFoundation\Response;
 
 class MembershipApplicationController extends Controller
@@ -65,7 +65,7 @@ class MembershipApplicationController extends Controller
                 return 'DOCUMENTS_OUTDATED';
             }
 
-            $user->phone = (new PhoneNumber($request->input('phone'), 'NL'))->formatE164();
+            $user->phone = Phone::normalize($request->input('phone'));
 
             // A date the board already checked against an ID stays as it is.
             if (! $open?->identity_verified_at) {
