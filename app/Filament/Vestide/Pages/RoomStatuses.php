@@ -8,7 +8,6 @@ use App\Enums\ReservationStatus;
 use App\Enums\RoomStatus;
 use App\Models\Reservation;
 use App\Models\Room;
-use App\Services\ReservationCheckService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -120,7 +119,7 @@ class RoomStatuses extends Page
         $since = 'Sinds de reservering van '.$ended->translatedFormat('D j M').', '.$ended->format('H:i').'.';
 
         if ($last['pending']) {
-            $awaiting = $last['check_out'] === null && $ended->gt(now()->subHours(ReservationCheckService::CHECK_OUT_GRACE_HOURS))
+            $awaiting = $last['check_out'] === null && $last['reservation']->checkOutDeadline()->isFuture()
                 ? 'De laatste reservering is net afgelopen; de uitcheck komt nog.'
                 : 'De uitcheckfoto\'s van de laatste reservering worden nog beoordeeld.';
             $previous = $history->skip(1)->first(fn (array $entry) => $entry['outcome'] !== null);

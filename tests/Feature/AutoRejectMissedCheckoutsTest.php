@@ -168,3 +168,26 @@ it('does nothing until the go-live time is configured', function () {
     expect(ReservationCheck::count())->toBe(0);
     Mail::assertNothingSent();
 });
+
+it('waits until 08:00 before auto-rejecting a reservation that ended at 24:00', function () {
+    Mail::fake();
+
+    $midnight = now()->startOfDay();
+    $reservation = Reservation::create([
+        'name' => 'Avondsessie',
+        'start_at' => $midnight->copy()->subHours(3),
+        'end_at' => $midnight,
+        'status' => 'approved',
+        'user_id' => $this->user->id,
+        'room_id' => $this->room->id,
+    ]);
+
+    $this->travelTo($midnight->copy()->setTime(7, 30));
+    $this->artisan('app:auto-reject-missed-checkouts');
+    expect(ReservationCheck::where('reservation_id', $reservation->id)->exists())->toBeFalse();
+
+    $this->travelTo($midnight->copy()->setTime(8, 5));
+    $this->artisan('app:auto-reject-missed-checkouts');
+    expect(ReservationCheck::where('reservation_id', $reservation->id)->where('type', 'check_out')->sole()->rejection_note)
+        ->toContain('08:00');
+});

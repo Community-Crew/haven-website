@@ -24,6 +24,8 @@ class ReservationResource extends JsonResource
             'name' => $this->name,
             'start_at' => $this->start_at,
             'end_at' => $this->end_at,
+            // So the app doesn't have to re-derive the 24:00 exception.
+            'check_out_until' => $this->checkOutDeadline(),
             'room_id' => $this->room_id,
             'status' => $this->status->value,
             'is_mine' => $isOwner,

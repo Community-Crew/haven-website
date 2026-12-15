@@ -244,3 +244,64 @@ it('refuses to check out once the 1 hour grace period after the reservation ends
     checkOut($this->reservation)->assertStatus(422);
     expect(ReservationCheck::where('type', 'check_out')->count())->toBe(0);
 });
+
+it('allows checking out until 08:00 the next morning after a reservation that ends at 24:00', function () {
+    $midnight = now()->startOfDay();
+    $this->travelTo($midnight->copy()->setTime(7, 59));
+    $this->reservation->update([
+        'start_at' => $midnight->copy()->subHours(3),
+        'end_at' => $midnight,
+    ]);
+    $this->actingAs($this->user);
+
+    ReservationCheck::create([
+        'reservation_id' => $this->reservation->id,
+        'type' => 'check_in',
+        'user_id' => $this->user->id,
+        'occurred_at' => $midnight->copy()->subHours(3),
+        'verification_status' => CheckVerificationStatus::VERIFIED,
+    ]);
+
+    checkOut($this->reservation)->assertStatus(201);
+    expect(ReservationCheck::where('type', 'check_out')->sole()->flag_reason)->toBeNull();
+});
+
+it('refuses to check out after 08:00 the morning after a reservation that ends at 24:00', function () {
+    $midnight = now()->startOfDay();
+    $this->travelTo($midnight->copy()->setTime(8, 1));
+    $this->reservation->update([
+        'start_at' => $midnight->copy()->subHours(3),
+        'end_at' => $midnight,
+    ]);
+    $this->actingAs($this->user);
+
+    ReservationCheck::create([
+        'reservation_id' => $this->reservation->id,
+        'type' => 'check_in',
+        'user_id' => $this->user->id,
+        'occurred_at' => $midnight->copy()->subHours(3),
+        'verification_status' => CheckVerificationStatus::VERIFIED,
+    ]);
+
+    checkOut($this->reservation)->assertStatus(422);
+});
+
+it('still gives a reservation ending at 23:30 only the 1 hour grace period', function () {
+    $end = now()->startOfDay()->subMinutes(30);
+    $this->travelTo($end->copy()->addMinutes(61));
+    $this->reservation->update([
+        'start_at' => $end->copy()->subHours(2),
+        'end_at' => $end,
+    ]);
+    $this->actingAs($this->user);
+
+    ReservationCheck::create([
+        'reservation_id' => $this->reservation->id,
+        'type' => 'check_in',
+        'user_id' => $this->user->id,
+        'occurred_at' => $end->copy()->subHours(2),
+        'verification_status' => CheckVerificationStatus::VERIFIED,
+    ]);
+
+    checkOut($this->reservation)->assertStatus(422);
+});

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 class Reservation extends Model
 {
@@ -130,9 +131,45 @@ class Reservation extends Model
     }
 
     /**
+     * Whether this reservation ends at 24:00, which is stored as 00:00 on
+     * the next day.
+     */
+    public function endsAtMidnight(): bool
+    {
+        return $this->end_at->format('H:i:s') === '00:00:00';
+    }
+
+    /**
+     * The last moment a check-out can be submitted: CHECK_OUT_GRACE_HOURS
+     * after the end, or MIDNIGHT_CHECK_OUT_UNTIL_HOUR the next morning for
+     * a reservation that ends at 24:00. Keep scopeCheckOutClosed() in sync.
+     */
+    public function checkOutDeadline(): Carbon
+    {
+        return $this->endsAtMidnight()
+            ? $this->end_at->copy()->setTime(ReservationCheckService::MIDNIGHT_CHECK_OUT_UNTIL_HOUR, 0)
+            : $this->end_at->copy()->addHours(ReservationCheckService::CHECK_OUT_GRACE_HOURS);
+    }
+
+    /**
+     * Scope: reservations whose checkOutDeadline() has passed - the SQL
+     * version of it, so it must stay in sync.
+     */
+    public function scopeCheckOutClosed(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->where(fn (Builder $q) => $q
+                ->whereTime('end_at', '!=', '00:00:00')
+                ->where('end_at', '<', now()->subHours(ReservationCheckService::CHECK_OUT_GRACE_HOURS)))
+            ->orWhere(fn (Builder $q) => $q
+                ->whereTime('end_at', '=', '00:00:00')
+                ->where('end_at', '<', now()->subHours(ReservationCheckService::MIDNIGHT_CHECK_OUT_UNTIL_HOUR))));
+    }
+
+    /**
      * Scope: the resident's finished reservations that are missing check-in
      * or check-out photos and haven't had the app's popup dismissed yet.
-     * "Finished" means past the check-out grace period, when neither can be
+     * "Finished" means past the check-out deadline, when neither can be
      * submitted anymore. An auto-rejected check-out (AutoRejectMissedCheckouts)
      * is a check with no photos, so it counts as missing too. Nothing before
      * RESERVATION_CHECKS_LIVE_SINCE counts - residents couldn't upload then.
@@ -149,7 +186,7 @@ class Reservation extends Model
 
         return $query
             ->where('status', ReservationStatus::APPROVED)
-            ->where('end_at', '<', now()->subHours(ReservationCheckService::CHECK_OUT_GRACE_HOURS))
+            ->checkOutClosed()
             ->where('end_at', '>=', $liveSince)
             ->whereNull('missed_photos_acknowledged_at')
             ->where(fn (Builder $q) => $q
