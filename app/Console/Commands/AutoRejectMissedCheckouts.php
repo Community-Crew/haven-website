@@ -14,10 +14,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * A check-out submitted more than CHECK_OUT_GRACE_HOURS after a reservation
- * ends is refused outright by ReservationCheckService - but a resident who
- * never submits one at all would otherwise just leave a silent gap. Once
- * that same grace window has passed with no check-out on record, this
+ * A check-out submitted after Reservation::checkOutDeadline() (an hour after
+ * the end, or the next morning for a 24:00 reservation) is refused outright
+ * by ReservationCheckService - but a resident who never submits one at all
+ * would otherwise just leave a silent gap. Once that same deadline has passed with no check-out on record, this
  * assumes the worst (room left in a mess) and auto-creates a rejected
  * ReservationCheck so it surfaces the same way an admin-rejected one would,
  * rather than needing an admin to go looking for reservations with no
@@ -27,7 +27,7 @@ class AutoRejectMissedCheckouts extends Command
 {
     protected $signature = 'app:auto-reject-missed-checkouts';
 
-    protected $description = 'Auto-reject the check-out for approved reservations whose 1-hour post-end grace period has passed with no check-out submitted';
+    protected $description = 'Auto-reject the check-out for approved reservations whose check-out deadline has passed with no check-out submitted';
 
     /**
      * When residents could actually start submitting check-outs, i.e. when
@@ -61,12 +61,14 @@ class AutoRejectMissedCheckouts extends Command
             return;
         }
 
-        $deadline = now()->subHours(ReservationCheckService::CHECK_OUT_GRACE_HOURS);
-        $earliest = max(self::liveSince(), $deadline->copy()->subHours(self::LOOKBACK_HOURS));
+        // Measured from the longest possible deadline, so a 24:00
+        // reservation gets the same lookback as any other.
+        $latestDeadline = now()->subHours(max(ReservationCheckService::CHECK_OUT_GRACE_HOURS, ReservationCheckService::MIDNIGHT_CHECK_OUT_UNTIL_HOUR));
+        $earliest = max(self::liveSince(), $latestDeadline->subHours(self::LOOKBACK_HOURS));
 
         $reservations = Reservation::query()
             ->where('status', ReservationStatus::APPROVED)
-            ->where('end_at', '<', $deadline)
+            ->checkOutClosed()
             ->where('end_at', '>=', $earliest)
             ->whereDoesntHave('checks', fn ($query) => $query->where('type', CheckType::CHECK_OUT))
             ->with(['user', 'room'])
@@ -86,7 +88,9 @@ class AutoRejectMissedCheckouts extends Command
                 'occurred_at' => $reservation->end_at,
                 'verification_status' => CheckVerificationStatus::REJECTED,
                 'reviewed_at' => now(),
-                'rejection_note' => 'No check-out was submitted within 1 hour of the reservation ending, so the room is assumed not to have been left in an acceptable state.',
+                'rejection_note' => $reservation->endsAtMidnight()
+                    ? sprintf('No check-out was submitted by %02d:00 the morning after the reservation ended, so the room is assumed not to have been left in an acceptable state.', ReservationCheckService::MIDNIGHT_CHECK_OUT_UNTIL_HOUR)
+                    : 'No check-out was submitted within 1 hour of the reservation ending, so the room is assumed not to have been left in an acceptable state.',
             ]);
 
             Mail::to($reservation->user)->send(new ReservationCheckRejectedMail($check));

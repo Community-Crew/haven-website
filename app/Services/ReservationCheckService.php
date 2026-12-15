@@ -44,6 +44,14 @@ class ReservationCheckService
      */
     public const CHECK_OUT_GRACE_HOURS = 1;
 
+    /**
+     * A reservation that ends at 24:00 (stored as 00:00 the next day) can
+     * be checked out until this hour that morning instead of within
+     * CHECK_OUT_GRACE_HOURS, so nobody has to clean up in the middle of the
+     * night. See Reservation::checkOutDeadline().
+     */
+    public const MIDNIGHT_CHECK_OUT_UNTIL_HOUR = 8;
+
     public function __construct(protected RoomRulesService $roomRules) {}
 
     /**
@@ -79,7 +87,14 @@ class ReservationCheckService
                 ]);
             }
 
-            return $this->createCheck($reservation, CheckType::CHECK_OUT, $photos, $reservation->end_at);
+            // Checking out the next morning after a 24:00 reservation is
+            // allowed, so it isn't flagged as late (guardCanSubmit() already
+            // refused anything past the deadline). Early ones still are.
+            $anchor = $reservation->endsAtMidnight() && now()->gt($reservation->end_at)
+                ? now()
+                : $reservation->end_at;
+
+            return $this->createCheck($reservation, CheckType::CHECK_OUT, $photos, $anchor);
         });
     }
 
@@ -142,7 +157,7 @@ class ReservationCheckService
 
         $deadline = $type === CheckType::CHECK_IN
             ? $reservation->end_at
-            : $reservation->end_at->copy()->addHours(self::CHECK_OUT_GRACE_HOURS);
+            : $reservation->checkOutDeadline();
 
         if (now()->gt($deadline)) {
             throw ValidationException::withMessages([
