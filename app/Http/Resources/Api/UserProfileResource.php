@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources\Api;
 
+use App\Models\AppSetting;
+use App\Services\PhoneVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -39,6 +41,19 @@ class UserProfileResource extends JsonResource
              * @example +31612345678
              */
             'phone' => $this->phone,
+            /**
+             * Whether the phone number was verified over WhatsApp.
+             */
+            'phone_verified' => $this->phone_verified_at !== null && filled($this->phone),
+            /**
+             * Whether reserving needs a verified number. When true and
+             * `phone_verified` is false, start a verification first.
+             */
+            'phone_verification_required' => AppSetting::phoneVerificationRequired(),
+            /**
+             * Whether verifying over WhatsApp is possible at all.
+             */
+            'phone_verification_available' => app(PhoneVerificationService::class)->enabled(),
             /**
              * The user's own birth date.
              *

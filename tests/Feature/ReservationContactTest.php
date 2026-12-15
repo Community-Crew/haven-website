@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureUserAcceptedPrivacyPolicy;
 use App\Http\Middleware\EnsureUserIsActivated;
 use App\Http\Middleware\ValidateKeycloakToken;
+use App\Models\AppSetting;
 use App\Models\Reservation;
 use App\Models\ReservationPolicy;
 use App\Models\ReservationPolicyEntry;
@@ -123,4 +124,16 @@ it('saves an international number from the contact details', function () {
     $this->patchJson('/api/v1/user/contact-details', ['phone' => '+49 151 27384910'])
         ->assertOk()
         ->assertJsonPath('data.phone', '+4915127384910');
+});
+
+it('asks for verification when it is required and the number is not verified', function () {
+    AppSetting::set(AppSetting::PHONE_VERIFICATION_REQUIRED, true);
+
+    bookWithShareName($this->room, false)
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.phone.0', 'phone_unverified');
+
+    $this->user->update(['phone_verified_at' => now()]);
+
+    bookWithShareName($this->room, false)->assertCreated();
 });

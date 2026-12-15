@@ -19,6 +19,13 @@ class AppSetting extends Model
      */
     public const MEMBERSHIP_APPLICATIONS_OPEN = 'membership_applications_open';
 
+    /**
+     * Whether reserving needs a phone number verified over WhatsApp, on top
+     * of a real-looking one. Off until WhatsApp is set up and residents had
+     * the chance to verify.
+     */
+    public const PHONE_VERIFICATION_REQUIRED = 'phone_verification_required';
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;
@@ -56,5 +63,10 @@ class AppSetting extends Model
     public static function membershipApplicationsOpen(): bool
     {
         return (bool) self::get(self::MEMBERSHIP_APPLICATIONS_OPEN, true);
+    }
+
+    public static function phoneVerificationRequired(): bool
+    {
+        return (bool) self::get(self::PHONE_VERIFICATION_REQUIRED, false);
     }
 }
