@@ -10,7 +10,7 @@ use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 /**
- * Scans member cards at the door: the phone's camera where the browser can
+ * Scans Haven passes at the door: the phone's camera where the browser can
  * read QR codes (BarcodeDetector), otherwise a field a handheld scanner or
  * a person can type into. The result is big enough to read at arm's length.
  */
@@ -22,9 +22,9 @@ class CheckMemberCard extends Page
 
     protected static string|null|UnitEnum $navigationGroup = 'Members';
 
-    protected static ?string $navigationLabel = 'Check member card';
+    protected static ?string $navigationLabel = 'Check Haven pass';
 
-    protected static ?string $title = 'Check member card';
+    protected static ?string $title = 'Check Haven pass';
 
     protected static ?string $slug = 'check-member-card';
 

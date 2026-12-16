@@ -25,6 +25,10 @@
         .mc__name { font-size: 1.5rem; font-weight: 700; margin-top: 0.75rem; }
         .mc__meta { margin-top: 0.25rem; opacity: 0.9; }
         .mc__message { margin-top: 0.75rem; font-size: 0.9375rem; }
+        /* What they are, as big as it gets: the colours match the pass. */
+        .mc__kind { display: inline-block; margin-top: 1rem; padding: 0.25rem 1rem; border-radius: 0.75rem; font-size: 3rem; font-weight: 900; letter-spacing: 0.05em; line-height: 1.1; }
+        .mc__kind--member { background: #091d4b; color: #ffbf38; }
+        .mc__kind--resident { background: #ffbf38; color: #091d4b; }
     </style>
 
     <div class="mc"
@@ -77,7 +81,7 @@
                     </div>
                 </template>
                 <form wire:submit="check">
-                    <input class="mc__input" type="text" wire:model="code" placeholder="HAVEN1:..." autocomplete="off" autofocus aria-label="Card code">
+                    <input class="mc__input" type="text" wire:model="code" placeholder="HAVEN2:..." autocomplete="off" autofocus aria-label="Card code">
                     <x-filament::button type="submit" color="gray">Check</x-filament::button>
                 </form>
             </div>
@@ -89,18 +93,28 @@
             <section @class(['mc__result', "mc__result--{$tone}"]) role="status" wire:key="result-{{ $this->checkedCount }}">
                 <div class="mc__verdict">
                     @switch($result['result'])
-                        @case('valid') {{ $result['repeat'] ? 'Valid - scanned before' : 'Valid member' }} @break
+                        @case('valid') {{ $result['repeat'] ? 'Valid - scanned before' : 'Valid' }} @break
                         @case('expired') Code expired @break
-                        @case('inactive') Not an active member @break
-                        @default Not a member card
+                        @case('inactive') No longer a resident or member @break
+                        @default Not a Haven pass
                     @endswitch
                 </div>
+                @if ($result['result'] === 'valid' && $result['member']['kind'])
+                    <div @class(['mc__kind', 'mc__kind--'.$result['member']['kind']])>
+                        {{ $result['member']['kind'] === 'member' ? 'LID' : 'BEWONER' }}
+                    </div>
+                @endif
                 @if ($result['member'])
                     <div class="mc__name">{{ $result['member']['name'] }}</div>
                     <div class="mc__meta">
-                        #{{ $result['member']['member_number'] }}
-                        @if ($result['member']['member_type']) · {{ $result['member']['member_type'] }} @endif
-                        · {{ $result['member']['has_voting_rights'] ? 'Can vote' : 'No voting rights' }}
+                        @if ($result['member']['is_member'])
+                            #{{ $result['member']['member_number'] }}
+                            @if ($result['member']['member_type']) · {{ $result['member']['member_type'] }} @endif
+                            · {{ $result['member']['has_voting_rights'] ? 'Can vote' : 'No voting rights' }}
+                            · {{ $result['member']['is_resident'] ? 'Lives at Haven' : 'Does not live at Haven' }}
+                        @elseif ($result['member']['is_resident'])
+                            Resident, not a member · no voting rights
+                        @endif
                     </div>
                 @endif
                 <div class="mc__message">

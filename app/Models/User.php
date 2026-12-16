@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MembershipStatus;
+use App\Jobs\SyncGoogleWalletPass;
 use App\Services\ResidentOffboardingService;
 use App\Support\Phone;
 use App\Traits\Auditable;
@@ -79,6 +80,8 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         // Y-m-d string: there's no encrypted date cast.
         'birth_date' => 'encrypted',
         'phone_verified_at' => 'datetime',
+        'pass_secret' => 'encrypted',
+        'google_wallet_issued_at' => 'datetime',
         'activated_at' => 'datetime',
         'privacy_policy_accepted_at' => 'datetime',
         'moved_out_at' => 'datetime',
@@ -92,6 +95,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
      */
     protected $hidden = [
         'remember_token',
+        'pass_secret',
         'phone',
         'birth_date',
         'access_tag_hash',
@@ -120,6 +124,13 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         static::saving(function (User $user) {
             if ($user->isDirty('phone') && ! $user->isDirty('phone_verified_at')) {
                 $user->phone_verified_at = null;
+            }
+        });
+
+        // Moving in or out changes what their Haven pass says, or ends it.
+        static::updated(function (User $user) {
+            if ($user->google_wallet_issued_at && $user->wasChanged(['activated_at', 'moved_out_at', 'anonymized_at'])) {
+                SyncGoogleWalletPass::dispatch($user);
             }
         });
     }
@@ -228,6 +239,22 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
     public function anonymizesAt(): ?Carbon
     {
         return $this->moved_out_at?->copy()->addDays(ResidentOffboardingService::RETENTION_DAYS);
+    }
+
+    /**
+     * Lives at Haven right now, the same test EnsureUserIsActivated makes:
+     * activated, not moved out, their own unit not sublet, and as a
+     * subletter only once the sublet has started.
+     */
+    public function isCurrentResident(): bool
+    {
+        if (! $this->activated_at || $this->isFormerResident() || $this->pausingSublet()) {
+            return false;
+        }
+
+        $sublet = $this->subletIn;
+
+        return ! $sublet || $sublet->hasStarted();
     }
 
     public function scopeCurrentResidents(Builder $query): Builder
@@ -459,6 +486,6 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
      */
     protected function auditExcept(): array
     {
-        return ['updated_at', 'remember_token', 'keycloak_token', 'keycloak_refresh_token', 'phone', 'birth_date', 'access_tag_hash', 'postal_address'];
+        return ['updated_at', 'remember_token', 'keycloak_token', 'keycloak_refresh_token', 'pass_secret', 'phone', 'birth_date', 'access_tag_hash', 'postal_address'];
     }
 }

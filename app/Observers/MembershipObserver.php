@@ -31,8 +31,9 @@ class MembershipObserver
                 Mail::to($membership->user)->send(new MembershipStatusChangedMail($membership));
             }
 
-            if ($membership->google_wallet_issued_at) {
-                SyncGoogleWalletPass::dispatch($membership);
+            // LID becomes BEWONER (or the other way), or the pass expires.
+            if ($membership->user?->google_wallet_issued_at) {
+                SyncGoogleWalletPass::dispatch($membership->user);
             }
         }
 

@@ -2,21 +2,21 @@
 
 namespace App\Services;
 
-use App\Enums\MembershipStatus;
-use App\Models\Membership;
+use App\Models\User;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * The member card as a Google Wallet "Generic" pass, with a rotating barcode
- * from the same TOTP secret as the in-app card (see MemberCardService), so
- * one scanner checks both.
+ * The Haven pass as a Google Wallet "Generic" pass, with a rotating barcode
+ * from the same TOTP secret as the in-app pass (see MemberCardService), so
+ * one scanner checks both. Members and residents get a different colour
+ * and a big LID or BEWONER, so the difference shows at a glance.
  *
  * The pass is written to Google over the REST API first, and the save link
  * only names it - the card secret never travels in the link. Later changes
- * (membership ended, secret reset) are pushed to the same object.
+ * (moved out, membership ended, secret reset) are pushed to the same object.
  *
  * https://developers.google.com/wallet/generic/resources/rotating-barcodes
  */
@@ -38,21 +38,21 @@ class GoogleWalletService
         return config('wallet.google.issuer_id').'.'.config('wallet.google.class_suffix');
     }
 
-    public function objectId(Membership $membership): string
+    public function objectId(User $user): string
     {
-        return config('wallet.google.issuer_id').'.'.config('wallet.google.class_suffix').'-'.$membership->getKey();
+        return config('wallet.google.issuer_id').'.'.config('wallet.google.class_suffix').'-user-'.$user->getKey();
     }
 
     /**
      * Creates or refreshes the pass at Google and returns the link that adds
-     * it to the member's wallet.
+     * it to the holder's wallet.
      */
-    public function saveUrl(Membership $membership): string
+    public function saveUrl(User $user): string
     {
         $this->upsert('genericClass', $this->classId(), $this->genericClass());
-        $this->upsert('genericObject', $this->objectId($membership), $this->genericObject($membership));
+        $this->upsert('genericObject', $this->objectId($user), $this->genericObject($user));
 
-        $membership->forceFill(['google_wallet_issued_at' => now()])->save();
+        $user->forceFill(['google_wallet_issued_at' => now()])->saveQuietly();
 
         $jwt = $this->signJwt([
             'iss' => $this->credentials()['client_email'],
@@ -61,7 +61,7 @@ class GoogleWalletService
             'iat' => time(),
             'origins' => config('wallet.google.origins'),
             'payload' => [
-                'genericObjects' => [['id' => $this->objectId($membership), 'classId' => $this->classId()]],
+                'genericObjects' => [['id' => $this->objectId($user), 'classId' => $this->classId()]],
             ],
         ]);
 
@@ -69,17 +69,17 @@ class GoogleWalletService
     }
 
     /**
-     * Pushes the membership's current state (and secret) to an issued pass.
+     * Pushes the holder's current state (and secret) to an issued pass.
      */
-    public function sync(Membership $membership): void
+    public function sync(User $user): void
     {
-        if (! $membership->google_wallet_issued_at || ! $this->isConfigured()) {
+        if (! $user->google_wallet_issued_at || ! $this->isConfigured()) {
             return;
         }
 
         $response = $this->client()->put(
-            self::API.'/genericObject/'.rawurlencode($this->objectId($membership)),
-            $this->genericObject($membership),
+            self::API.'/genericObject/'.rawurlencode($this->objectId($user)),
+            $this->genericObject($user),
         );
 
         // Deleted at Google's side: nothing left to update.
@@ -99,39 +99,42 @@ class GoogleWalletService
     /**
      * @return array<string, mixed>
      */
-    public function genericObject(Membership $membership): array
+    public function genericObject(User $user): array
     {
-        $membership->loadMissing(['user', 'memberType']);
-        $active = $membership->status === MembershipStatus::ACTIVE;
+        $holder = $this->cards->holder($user);
+        $isMember = $holder['kind'] === 'member';
         $text = fn (string $value) => ['defaultValue' => ['language' => 'nl', 'value' => $value]];
+        $since = $holder['member_since'] ? date('d-m-Y', strtotime($holder['member_since'])) : null;
 
         return array_filter([
-            'id' => $this->objectId($membership),
+            'id' => $this->objectId($user),
             'classId' => $this->classId(),
             // Shows the pass as expired; the barcode is then also refused by
-            // the scanner, which checks the live membership.
-            'state' => $active ? 'ACTIVE' : 'EXPIRED',
+            // the scanner, which checks the live situation.
+            'state' => $holder['kind'] ? 'ACTIVE' : 'EXPIRED',
             'cardTitle' => $text('Haven Community'),
-            'subheader' => $text('Lidmaatschap'),
-            'header' => $text($membership->user->name),
-            'hexBackgroundColor' => config('wallet.background_color'),
+            // The header is the big line: what they are, not who.
+            'subheader' => $text($user->name),
+            'header' => $text($isMember ? 'LID' : 'BEWONER'),
+            'hexBackgroundColor' => $isMember ? config('wallet.background_color') : config('wallet.resident_background_color'),
             'logo' => config('wallet.logo_url')
                 ? ['sourceUri' => ['uri' => config('wallet.logo_url')], 'contentDescription' => $text('Haven Community')]
                 : null,
             'textModulesData' => array_values(array_filter([
-                ['id' => 'number', 'header' => 'Lidnummer', 'body' => (string) $membership->member_number],
-                $membership->memberType ? ['id' => 'type', 'header' => 'Soort lid', 'body' => $membership->memberType->name] : null,
-                $membership->joined_at ? ['id' => 'since', 'header' => 'Lid sinds', 'body' => $membership->joined_at->format('d-m-Y')] : null,
+                $isMember ? ['id' => 'number', 'header' => 'Lidnummer', 'body' => (string) $holder['member_number']] : null,
+                $isMember && $holder['member_type'] ? ['id' => 'type', 'header' => 'Soort lid', 'body' => $holder['member_type']] : null,
+                $isMember && $since ? ['id' => 'since', 'header' => 'Lid sinds', 'body' => $since] : null,
+                $isMember && $holder['is_resident'] ? ['id' => 'resident', 'header' => 'Woont in Haven', 'body' => 'Ja'] : null,
             ])),
             'rotatingBarcode' => [
                 'type' => 'QR_CODE',
-                'valuePattern' => MemberCardService::PREFIX.':'.$membership->member_number.':{totp_value_0}',
-                'alternateText' => 'Lid #'.$membership->member_number,
+                'valuePattern' => str_replace('{totp}', '{totp_value_0}', $this->cards->pattern($user)),
+                'alternateText' => $isMember ? 'Lid #'.$holder['member_number'] : 'Bewoner',
                 'totpDetails' => [
                     'algorithm' => 'TOTP_SHA1',
                     'periodMillis' => (string) (MemberCardService::PERIOD * 1000),
                     'parameters' => [[
-                        'key' => bin2hex($this->cards->secretFor($membership)),
+                        'key' => bin2hex($this->cards->secretFor($user)),
                         'valueLength' => (string) MemberCardService::DIGITS,
                     ]],
                 ],

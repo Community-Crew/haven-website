@@ -12,9 +12,10 @@ use Illuminate\Http\Request;
 class MemberCardShowController extends Controller
 {
     /**
-     * View member card
+     * View Haven pass
      *
-     * The current user's member card, for active members only. `code` holds
+     * The current user's pass, for current residents and active members.
+     * `kind` is member or resident (members win). `code` holds
      * the TOTP secret and settings, so the app renders the QR code itself
      * and the card also works offline: the QR value is `pattern` with
      * `{totp}` replaced by the current code.
@@ -22,14 +23,14 @@ class MemberCardShowController extends Controller
     #[Group('Member card')]
     public function __invoke(Request $request, MemberCardService $cards, GoogleWalletService $google): JsonResponse
     {
-        $membership = $request->user()->currentMembership()->with(['user', 'memberType'])->first();
+        $user = $request->user();
 
-        if (! $cards->hasCard($membership)) {
-            return response()->json(['errors' => 'NO_MEMBER_CARD', 'message' => 'Only active members have a member card.'], 404);
+        if (! $cards->hasCard($user)) {
+            return response()->json(['errors' => 'NO_MEMBER_CARD', 'message' => 'Only residents and active members have a Haven pass.'], 404);
         }
 
         return response()->json(['data' => [
-            ...$cards->card($membership),
+            ...$cards->card($user),
             'wallets' => [
                 'google' => $google->isConfigured(),
                 'apple' => false,

@@ -7,7 +7,9 @@
 return [
     // Public HTTPS images shown on passes (Google fetches them itself).
     'logo_url' => env('WALLET_LOGO_URL'),
+    // Members and residents differ in colour, so the door can tell at a glance.
     'background_color' => env('WALLET_BACKGROUND_COLOR', '#091d4b'),
+    'resident_background_color' => env('WALLET_RESIDENT_BACKGROUND_COLOR', '#ffbf38'),
 
     'google' => [
         // Google Pay & Wallet Console > Google Wallet API > Issuer ID.

@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api;
 
 use App\Models\AppSetting;
+use App\Services\MemberCardService;
 use App\Services\PhoneVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -160,6 +161,11 @@ class UserProfileResource extends JsonResource
              * May scan other members' cards (permission View:CheckMemberCard).
              */
             'can_check_member_cards' => $this->resource->can('View:CheckMemberCard'),
+            /**
+             * What their Haven pass says: member or resident (members win),
+             * or null when they have none.
+             */
+            'pass_kind' => app(MemberCardService::class)->kind($this->resource),
         ];
     }
 }
