@@ -16,6 +16,7 @@ use App\Models\AgendaItemRegistration;
 use App\Models\Membership;
 use App\Models\MemberType;
 use App\Models\Organisation;
+use App\Models\QuestionTemplate;
 use App\Models\User;
 use App\Services\ActivityRegistrationService;
 use App\Services\MemberCardService;
@@ -389,4 +390,29 @@ it('lets the board set up questions in the admin and export the sign-ups', funct
         ->assertSee('Eten: vega')
         ->callTableAction('export')
         ->assertFileDownloaded(Str::slug($item->title).'-sign-ups.csv');
+});
+
+it('ships standard question templates and loads a copy into an activity', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $admin = activityUser();
+    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem'] as $permission) {
+        $admin->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+    }
+    $item = makeActivity();
+    $food = QuestionTemplate::where('name', 'Eten (BBQ, diner)')->sole();
+    $this->actingAs($admin);
+
+    expect(QuestionTemplate::pluck('name')->sort()->values()->all())->toBe(['Eten (BBQ, diner)', 'Helpen', 'Iemand meenemen']);
+
+    Livewire::test(EditAgendaItem::class, ['record' => $item->slug])
+        ->set('data.question_template', (string) $food->id)
+        ->set('data.question_template', (string) $food->id)
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $questions = $item->fresh()->questions();
+    expect(array_column($questions, 'label'))->toBe(['Wat eet je?', 'Allergieën of andere dieetwensen', 'Wat eet je?', 'Allergieën of andere dieetwensen'])
+        // Each copy gets its own ids, so answers never collide.
+        ->and(array_unique(array_column($questions, 'id')))->toHaveCount(4)
+        ->and(array_column($questions, 'id'))->not->toContain('diet');
 });
