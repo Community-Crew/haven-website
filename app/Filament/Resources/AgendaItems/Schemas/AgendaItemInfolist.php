@@ -28,6 +28,12 @@ class AgendaItemInfolist
                 ImageEntry::make('image_url')
                     ->label('Cover Image')
                     ->placeholder('-'),
+                TextEntry::make('registration_audience')
+                    ->label('Sign-ups')
+                    ->formatStateUsing(fn (AgendaItem $record) => $record->registration_audience->getLabel()
+                        .' · '.($record->capacity ? "{$record->registrations()->registered()->count()} / {$record->capacity} places" : 'no limit')
+                        .($record->registration_deadline ? ' · until '.$record->registration_deadline->format('d/m H:i') : ''))
+                    ->visible(fn (AgendaItem $record) => $record->registration_enabled),
                 TextEntry::make('user.name')
                     ->label('Organiser'),
                 TextEntry::make('organisation.name')

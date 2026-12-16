@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\Activity\ActivityCheckInController;
+use App\Http\Controllers\Api\Activity\ActivityParticipantsController;
+use App\Http\Controllers\Api\Activity\ActivityRegistrationController;
+use App\Http\Controllers\Api\Activity\CheckInActivitiesController;
+use App\Http\Controllers\Api\Activity\MyActivityRegistrationsController;
 use App\Http\Controllers\Api\Agenda\AgendaIndexController;
 use App\Http\Controllers\Api\Agenda\AgendaShowController;
 use App\Http\Controllers\Api\Board\BoardIndexController;
@@ -113,6 +118,28 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
         Route::post('/user/member-card/google-wallet', GoogleWalletSaveController::class)->name('user.member-card.google-wallet')
             ->middleware('throttle:reservation-writes');
         Route::post('/member-card/check', MemberCardCheckController::class)->name('member-card.check')
+            ->middleware('throttle:reservation-reads');
+    });
+
+    // Activities: not behind EnsureUserIsActivated, since some are open to
+    // members who moved out or to everyone; who may sign up is checked per
+    // activity.
+    Route::middleware([EnsureUserAcceptedPrivacyPolicy::class])->group(function () {
+        Route::get('/activities/me', MyActivityRegistrationsController::class)->name('activities.me')
+            ->middleware('throttle:reservation-reads');
+        Route::get('/agenda-items/{agendaItem:id}/registration', [ActivityRegistrationController::class, 'show'])->name('activities.registration.show')
+            ->middleware('throttle:reservation-reads');
+        Route::post('/agenda-items/{agendaItem:id}/registration', [ActivityRegistrationController::class, 'store'])->name('activities.registration.store')
+            ->middleware('throttle:reservation-writes');
+        Route::patch('/agenda-items/{agendaItem:id}/registration', [ActivityRegistrationController::class, 'update'])->name('activities.registration.update')
+            ->middleware('throttle:reservation-writes');
+        Route::delete('/agenda-items/{agendaItem:id}/registration', [ActivityRegistrationController::class, 'destroy'])->name('activities.registration.destroy')
+            ->middleware('throttle:reservation-writes');
+        Route::get('/agenda-items/{agendaItem:id}/participants', ActivityParticipantsController::class)->name('activities.participants')
+            ->middleware('throttle:reservation-reads');
+        Route::get('/activities/check-in', CheckInActivitiesController::class)->name('activities.check-in.index')
+            ->middleware('throttle:reservation-reads');
+        Route::post('/agenda-items/{agendaItem:id}/check-in', ActivityCheckInController::class)->name('activities.check-in')
             ->middleware('throttle:reservation-reads');
     });
 

@@ -30,6 +30,12 @@
         .mc__kind--member { background: #091d4b; color: #ffbf38; }
         .mc__kind--resident { background: #ffbf38; color: #091d4b; }
         .mc__not-resident { display: inline-block; margin-top: 0.5rem; padding: 0.25rem 0.75rem; border: 3px solid #fff; border-radius: 0.75rem; font-size: 1.75rem; font-weight: 900; text-transform: uppercase; line-height: 1.1; }
+        .mc__select { width: 100%; border: 1px solid var(--mc-border); border-radius: 0.5rem; padding: 0.5rem 0.75rem; background: transparent; color: var(--mc-strong); margin-bottom: 0.75rem; }
+        .mc__select option { color: #000; }
+        .mc__checkin { border-radius: 1rem; padding: 1rem 1.5rem; color: #fff; margin-bottom: 1rem; font-size: 1.5rem; font-weight: 800; }
+        .mc__answers { margin-top: 0.75rem; font-size: 1.125rem; font-weight: 600; line-height: 1.4; }
+        .mc__answers dt { display: inline; opacity: 0.85; }
+        .mc__answers dd { display: inline; margin: 0; font-weight: 800; }
     </style>
 
     <div class="mc"
@@ -74,6 +80,12 @@
          }"
          x-on:livewire:navigating.window="stop()">
         <section class="mc__panel">
+            <select class="mc__select" wire:model.live="activityId" aria-label="Activity">
+                <option value="">Only check the pass</option>
+                @foreach ($this->activityOptions() as $id => $label)
+                    <option value="{{ $id }}">Check in at: {{ $label }}</option>
+                @endforeach
+            </select>
             <div class="mc__row">
                 <template x-if="supported">
                     <div>
@@ -89,6 +101,32 @@
             <video class="mc__video" x-ref="video" x-show="stream" playsinline muted></video>
             <p class="mc__hint" x-show="! supported">This browser can't read QR codes with the camera (iPhone Safari, Firefox). Use a handheld scanner, or Chrome on Android.</p>
         </section>
+
+        @if ($checkIn)
+            @php
+                $checkInTone = match ($checkIn['result']) {
+                    'checked_in' => 'ok',
+                    'already_checked_in', 'waitlisted' => 'warn',
+                    default => 'bad',
+                };
+            @endphp
+            <section @class(['mc__checkin', "mc__result--{$checkInTone}"]) role="status" wire:key="checkin-{{ $this->checkedCount }}">
+                @switch($checkIn['result'])
+                    @case('checked_in') Checked in @break
+                    @case('already_checked_in') Already checked in @break
+                    @case('waitlisted') On the waiting list, not signed up @break
+                    @case('not_registered') Not signed up for this activity @break
+                    @default Not checked in
+                @endswitch
+                @if ($checkIn['answers'] ?? [])
+                    <dl class="mc__answers">
+                        @foreach ($checkIn['answers'] as $answer)
+                            <div><dt>{{ $answer['label'] }}:</dt> <dd>{{ is_bool($answer['value']) ? ($answer['value'] ? 'ja' : 'nee') : $answer['value'] }}</dd></div>
+                        @endforeach
+                    </dl>
+                @endif
+            </section>
+        @endif
 
         @if ($result)
             <section @class(['mc__result', "mc__result--{$tone}"]) role="status" wire:key="result-{{ $this->checkedCount }}">
