@@ -118,7 +118,8 @@ it('gives a resident who is not a member a resident pass', function () {
     $this->getJson('/api/v1/user')->assertJsonPath('data.pass_kind', 'resident');
 });
 
-it('gives a member who moved out (beneficiary) a member pass', function () {
+it('gives a member who moved out (beneficiary) a member pass that says so', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
     $membership = activeMember(cardUser(['activated_at' => null, 'moved_out_at' => now()]));
     $this->actingAs($membership->user);
 
@@ -126,6 +127,13 @@ it('gives a member who moved out (beneficiary) a member pass', function () {
         ->assertOk()
         ->assertJsonPath('data.kind', 'member')
         ->assertJsonPath('data.is_resident', false);
+
+    $this->actingAs(cardChecker());
+    Livewire::test(CheckMemberCard::class)
+        ->set('code', app(MemberCardService::class)->payload($membership->user))
+        ->call('check')
+        ->assertSee('LID')
+        ->assertSee('Woont niet in Haven');
 });
 
 it('has no pass for someone who moved out and is not a member', function () {
@@ -251,6 +259,7 @@ it('shows LID or BEWONER on the admin scanner page', function () {
         ->assertSet('result.result', 'valid')
         ->assertSet('code', '')
         ->assertSee('LID')
+        ->assertDontSee('Woont niet in Haven')
         ->assertSee($membership->user->name)
         ->set('code', app(MemberCardService::class)->payload($resident))
         ->call('check')

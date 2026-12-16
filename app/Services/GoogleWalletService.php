@@ -115,7 +115,7 @@ class GoogleWalletService
             'cardTitle' => $text('Haven Community'),
             // The header is the big line: what they are, not who.
             'subheader' => $text($user->name),
-            'header' => $text($isMember ? 'LID' : 'BEWONER'),
+            'header' => $text($isMember ? ($holder['is_resident'] ? 'LID' : 'LID · WOONT NIET IN HAVEN') : 'BEWONER'),
             'hexBackgroundColor' => $isMember ? config('wallet.background_color') : config('wallet.resident_background_color'),
             'logo' => config('wallet.logo_url')
                 ? ['sourceUri' => ['uri' => config('wallet.logo_url')], 'contentDescription' => $text('Haven Community')]
@@ -124,7 +124,7 @@ class GoogleWalletService
                 $isMember ? ['id' => 'number', 'header' => 'Lidnummer', 'body' => (string) $holder['member_number']] : null,
                 $isMember && $holder['member_type'] ? ['id' => 'type', 'header' => 'Soort lid', 'body' => $holder['member_type']] : null,
                 $isMember && $since ? ['id' => 'since', 'header' => 'Lid sinds', 'body' => $since] : null,
-                $isMember && $holder['is_resident'] ? ['id' => 'resident', 'header' => 'Woont in Haven', 'body' => 'Ja'] : null,
+                $isMember ? ['id' => 'resident', 'header' => 'Woont in Haven', 'body' => $holder['is_resident'] ? 'Ja' : 'Nee'] : null,
             ])),
             'rotatingBarcode' => [
                 'type' => 'QR_CODE',

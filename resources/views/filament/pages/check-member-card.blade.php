@@ -29,6 +29,7 @@
         .mc__kind { display: inline-block; margin-top: 1rem; padding: 0.25rem 1rem; border-radius: 0.75rem; font-size: 3rem; font-weight: 900; letter-spacing: 0.05em; line-height: 1.1; }
         .mc__kind--member { background: #091d4b; color: #ffbf38; }
         .mc__kind--resident { background: #ffbf38; color: #091d4b; }
+        .mc__not-resident { display: inline-block; margin-top: 0.5rem; padding: 0.25rem 0.75rem; border: 3px solid #fff; border-radius: 0.75rem; font-size: 1.75rem; font-weight: 900; text-transform: uppercase; line-height: 1.1; }
     </style>
 
     <div class="mc"
@@ -103,6 +104,9 @@
                     <div @class(['mc__kind', 'mc__kind--'.$result['member']['kind']])>
                         {{ $result['member']['kind'] === 'member' ? 'LID' : 'BEWONER' }}
                     </div>
+                    @if ($result['member']['kind'] === 'member' && ! $result['member']['is_resident'])
+                        <div><span class="mc__not-resident">Woont niet in Haven</span></div>
+                    @endif
                 @endif
                 @if ($result['member'])
                     <div class="mc__name">{{ $result['member']['name'] }}</div>
@@ -111,7 +115,7 @@
                             #{{ $result['member']['member_number'] }}
                             @if ($result['member']['member_type']) · {{ $result['member']['member_type'] }} @endif
                             · {{ $result['member']['has_voting_rights'] ? 'Can vote' : 'No voting rights' }}
-                            · {{ $result['member']['is_resident'] ? 'Lives at Haven' : 'Does not live at Haven' }}
+                            @if ($result['member']['is_resident']) · Lives at Haven @endif
                         @elseif ($result['member']['is_resident'])
                             Resident, not a member · no voting rights
                         @endif
