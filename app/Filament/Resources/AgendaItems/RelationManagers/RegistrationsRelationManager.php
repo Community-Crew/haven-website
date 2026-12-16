@@ -14,6 +14,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Who's coming. Sign-ups happen in the app; here the board checks people in
@@ -37,6 +39,60 @@ class RegistrationsRelationManager extends RelationManager
         return false;
     }
 
+    /**
+     * @return list<string>
+     */
+    public static function formatAnswers(AgendaItem $item, AgendaItemRegistration $registration): array
+    {
+        $answers = $registration->answers ?? [];
+
+        return collect($item->questions())
+            ->filter(fn ($question) => array_key_exists($question['id'], $answers))
+            ->map(fn ($question) => $question['label'].': '.self::answerText($answers[$question['id']]))
+            ->values()
+            ->all();
+    }
+
+    private static function answerText(mixed $value): string
+    {
+        return is_bool($value) ? ($value ? 'yes' : 'no') : (string) $value;
+    }
+
+    /**
+     * Everyone signed up or waiting, with a column per question - for the
+     * shopping list or the name tags.
+     */
+    private function exportCsv(): StreamedResponse
+    {
+        $item = $this->getOwnerRecord();
+        $questions = $item->questions();
+        $registrations = $item->registrations()
+            ->whereIn('status', [RegistrationStatus::REGISTERED, RegistrationStatus::WAITLISTED])
+            ->with('user')
+            ->orderByRaw("case status when 'registered' then 0 else 1 end")
+            ->orderBy('id')
+            ->get();
+
+        return response()->streamDownload(function () use ($questions, $registrations) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Name', 'Status', 'Signed up', 'Checked in', ...array_column($questions, 'label')]);
+
+            foreach ($registrations as $registration) {
+                fputcsv($out, [
+                    $registration->user->name,
+                    $registration->status->getLabel(),
+                    $registration->queued_at?->format('Y-m-d H:i'),
+                    $registration->checked_in_at?->format('H:i'),
+                    ...array_map(fn ($question) => array_key_exists($question['id'], $registration->answers ?? [])
+                        ? self::answerText($registration->answers[$question['id']])
+                        : '', $questions),
+                ]);
+            }
+
+            fclose($out);
+        }, Str::slug($item->title).'-sign-ups.csv', ['Content-Type' => 'text/csv']);
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -58,6 +114,20 @@ class RegistrationsRelationManager extends RelationManager
                     ->label('Checked in')
                     ->dateTime('H:i')
                     ->placeholder('-'),
+                TextColumn::make('answers')
+                    ->label('Answers')
+                    ->state(fn (AgendaItemRegistration $record) => self::formatAnswers($this->getOwnerRecord(), $record))
+                    ->listWithLineBreaks()
+                    ->placeholder('-')
+                    ->wrap()
+                    ->visible(fn () => $this->getOwnerRecord()->questions() !== []),
+            ])
+            ->headerActions([
+                Action::make('export')
+                    ->label('Export CSV')
+                    ->icon(Heroicon::ArrowDownTray)
+                    ->color('gray')
+                    ->action(fn () => $this->exportCsv()),
             ])
             ->filters([
                 SelectFilter::make('status')

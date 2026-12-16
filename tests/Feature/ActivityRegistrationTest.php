@@ -4,6 +4,7 @@ use App\Enums\MembershipStatus;
 use App\Enums\RegistrationAudience;
 use App\Enums\RegistrationStatus;
 use App\Filament\Pages\CheckMemberCard;
+use App\Filament\Resources\AgendaItems\Pages\EditAgendaItem;
 use App\Filament\Resources\AgendaItems\Pages\ViewAgendaItem;
 use App\Filament\Resources\AgendaItems\RelationManagers\RegistrationsRelationManager;
 use App\Http\Middleware\EnsureUserAcceptedPrivacyPolicy;
@@ -19,9 +20,11 @@ use App\Models\User;
 use App\Services\ActivityRegistrationService;
 use App\Services\MemberCardService;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
@@ -249,4 +252,141 @@ it('lets two people not both take the last spot', function () {
 
     expect($second->status)->toBe(RegistrationStatus::WAITLISTED)
         ->and(AgendaItemRegistration::count())->toBe(2);
+});
+
+function withQuestions(array $attributes = []): AgendaItem
+{
+    return makeActivity([
+        'registration_questions' => [
+            ['id' => 'diet', 'label' => 'Eten', 'type' => 'choice', 'options' => ['vlees', 'vega', 'vegan'], 'required' => true],
+            ['id' => 'allergy', 'label' => 'Allergieën', 'type' => 'short', 'required' => false],
+            ['id' => 'rules', 'label' => 'Ik ruim mee op', 'type' => 'boolean', 'required' => true],
+            ['id' => 'plusone', 'label' => 'Ik neem iemand mee', 'type' => 'boolean', 'required' => false],
+        ],
+        ...$attributes,
+    ]);
+}
+
+it('asks the activity questions on signing up and checks the answers', function () {
+    $item = withQuestions();
+    $user = activityUser();
+
+    $this->getJson("/api/v1/agendas/{$item->agenda->slug}")
+        ->assertJsonPath('data.items.0.registration.questions.0.label', 'Eten')
+        ->assertJsonPath('data.items.0.registration.questions.0.options', ['vlees', 'vega', 'vegan']);
+
+    $this->actingAs($user)->postJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => ['diet' => 'pizza']])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['answers.diet', 'answers.rules']);
+
+    $this->postJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => [
+        'diet' => 'vega', 'allergy' => ' noten ', 'rules' => true, 'unknown' => 'x',
+    ]])
+        ->assertOk()
+        ->assertJsonPath('data.answers', ['diet' => 'vega', 'allergy' => 'noten', 'rules' => true]);
+
+    $this->patchJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => ['diet' => 'vegan', 'rules' => true]])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'registered')
+        ->assertJsonPath('data.answers', ['diet' => 'vegan', 'rules' => true]);
+});
+
+it('keeps answers encrypted and out of the audit log', function () {
+    $item = withQuestions();
+    $user = activityUser();
+    $this->actingAs($user)->postJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => ['diet' => 'vega', 'allergy' => 'pinda', 'rules' => true]])->assertOk();
+
+    expect(DB::table('agenda_item_registrations')->value('answers'))->not->toContain('pinda')
+        ->and(Activity::all()->pluck('properties')->toJson())->not->toContain('pinda');
+});
+
+it('shows organisers who is coming with answers and totals, and nobody else', function () {
+    $organiser = activityUser();
+    $commissionMember = activityUser();
+    $item = withQuestions(['user_id' => $organiser->id, 'capacity' => 2]);
+    $item->organisation->users()->attach($commissionMember);
+
+    foreach ([['vega', true], ['vega', false], ['vlees', false]] as [$diet, $plusOne]) {
+        $this->actingAs(activityUser())->postJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => ['diet' => $diet, 'rules' => true, 'plusone' => $plusOne]]);
+    }
+
+    $this->actingAs(activityUser())->getJson("/api/v1/agenda-items/{$item->id}/participants")->assertForbidden();
+
+    $this->actingAs($commissionMember)->getJson("/api/v1/agenda-items/{$item->id}/registration")->assertJsonPath('data.can_manage', true);
+    $this->actingAs($organiser)->getJson("/api/v1/agenda-items/{$item->id}/participants")
+        ->assertOk()
+        ->assertJsonCount(3, 'data.participants')
+        ->assertJsonPath('data.participants.2.status', 'waitlisted')
+        ->assertJsonPath('data.participants.2.waitlist_position', 1)
+        ->assertJsonPath('data.participants.0.answers.diet', 'vega')
+        // Totals only over who's signed up, not the waiting list.
+        ->assertJsonPath('data.summary.0.counts', ['vlees' => 0, 'vega' => 2, 'vegan' => 0])
+        ->assertJsonPath('data.summary.2.counts', ['yes' => 1, 'no' => 1]);
+});
+
+it('lets the organiser and commission check people in at their own activity only', function () {
+    $organiser = activityUser();
+    $commissionMember = activityUser();
+    $item = makeActivity(['user_id' => $organiser->id]);
+    $item->organisation->users()->attach($commissionMember);
+    $other = makeActivity(['organisation_id' => Organisation::create(['name' => 'Tuincommissie', 'is_commission' => true])->id]);
+    $guest = activityUser();
+    register($guest, $item);
+    $code = app(MemberCardService::class)->payload($guest);
+
+    $this->actingAs($commissionMember)->getJson('/api/v1/user')->assertJsonPath('data.can_check_in_activities', true);
+    $this->getJson('/api/v1/activities/check-in')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $item->id);
+    $this->postJson("/api/v1/agenda-items/{$other->id}/check-in", ['code' => $code])->assertForbidden();
+    // Checking passes in general stays with the board.
+    $this->postJson('/api/v1/member-card/check', ['code' => $code])->assertForbidden();
+
+    $this->actingAs($organiser)->postJson("/api/v1/agenda-items/{$item->id}/check-in", ['code' => $code])
+        ->assertOk()
+        ->assertJsonPath('data.result', 'checked_in')
+        ->assertJsonPath('data.kind', 'resident')
+        ->assertJsonPath('data.is_resident', true);
+
+    $this->actingAs(activityUser())->getJson('/api/v1/user')->assertJsonPath('data.can_check_in_activities', false);
+});
+
+it('wipes answers 30 days after the activity, keeping the registration', function () {
+    $item = withQuestions();
+    $this->actingAs(activityUser())->postJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => ['diet' => 'vega', 'rules' => true]]);
+
+    $this->travelTo($item->endsAt()->addDays(29));
+    $this->artisan('app:purge-activity-answers')->assertSuccessful();
+    expect(AgendaItemRegistration::sole()->answers)->not->toBeNull();
+
+    $this->travelTo($item->endsAt()->addDays(31));
+    $this->artisan('app:purge-activity-answers')->assertSuccessful();
+    expect(AgendaItemRegistration::sole())->answers->toBeNull()->status->toBe(RegistrationStatus::REGISTERED);
+});
+
+it('lets the board set up questions in the admin and export the sign-ups', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $admin = activityUser();
+    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem'] as $permission) {
+        $admin->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+    }
+    $item = makeActivity();
+    $this->actingAs($admin);
+
+    Livewire::test(EditAgendaItem::class, ['record' => $item->slug])
+        ->set('data.registration_questions', [
+            'a' => ['id' => 'diet', 'label' => 'Eten', 'type' => 'choice', 'options' => ['vlees', 'vega'], 'required' => true],
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($item->fresh()->questions())->toBe([
+        ['id' => 'diet', 'label' => 'Eten', 'type' => 'choice', 'options' => ['vlees', 'vega'], 'required' => true],
+    ]);
+
+    $this->actingAs(activityUser())->postJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => ['diet' => 'vega']])->assertOk();
+    $this->actingAs($admin);
+
+    Livewire::test(RegistrationsRelationManager::class, ['ownerRecord' => $item->fresh(), 'pageClass' => ViewAgendaItem::class])
+        ->assertSee('Eten: vega')
+        ->callTableAction('export')
+        ->assertFileDownloaded(Str::slug($item->title).'-sign-ups.csv');
 });

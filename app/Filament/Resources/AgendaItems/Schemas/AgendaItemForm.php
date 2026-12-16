@@ -7,13 +7,17 @@ use App\Filament\Support\MediaCoverPicker;
 use App\Filament\Support\MediaRichEditor;
 use App\Models\User;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Str;
 
 class AgendaItemForm
 {
@@ -99,6 +103,44 @@ class AgendaItemForm
                             ->seconds(false)
                             ->beforeOrEqual('start_date')
                             ->visible(fn (Get $get) => $get('registration_enabled')),
+                        Repeater::make('registration_questions')
+                            ->label('Questions')
+                            ->helperText('Asked when signing up. Answers are visible to the board and the organisers, and wiped 30 days after the activity. Changing a question later keeps the answers already given; removing it hides them.')
+                            ->addActionLabel('Add question')
+                            ->reorderable()
+                            ->collapsible()
+                            ->itemLabel(fn (array $state) => $state['label'] ?? null)
+                            ->columns(2)
+                            ->columnSpanFull()
+                            ->visible(fn (Get $get) => $get('registration_enabled'))
+                            ->schema([
+                                // Answers are stored under this, so it never changes.
+                                Hidden::make('id')
+                                    ->default(fn () => Str::lower(Str::random(8))),
+                                TextInput::make('label')
+                                    ->label('Question')
+                                    ->required()
+                                    ->maxLength(255)
+                                    ->columnSpanFull(),
+                                Select::make('type')
+                                    ->options([
+                                        'short' => 'Short answer',
+                                        'long' => 'Long answer',
+                                        'choice' => 'Choice from options',
+                                        'boolean' => 'Yes/no (tick box)',
+                                    ])
+                                    ->default('short')
+                                    ->required()
+                                    ->live(),
+                                Toggle::make('required')
+                                    ->helperText(fn (Get $get) => $get('type') === 'boolean' ? 'Required: it must be ticked to sign up.' : null)
+                                    ->inline(false),
+                                TagsInput::make('options')
+                                    ->placeholder('Type an option and press Enter')
+                                    ->required()
+                                    ->visible(fn (Get $get) => $get('type') === 'choice')
+                                    ->columnSpanFull(),
+                            ]),
                     ]),
                 Section::make('Item Image')
                     ->description('Manage the public cover image for this agenda item.')

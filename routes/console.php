@@ -14,6 +14,10 @@ Schedule::command('app:cleanup-unused-media')->daily();
 // (ResidentOffboardingService::RETENTION_DAYS) is over.
 Schedule::command('app:anonymize-former-residents')->daily();
 
+// Answers to activity sign-up questions (possibly health data) go 30 days
+// after the activity.
+Schedule::command('app:purge-activity-answers')->daily();
+
 // A sublet's ends_on is its last day; it ends the night after.
 Schedule::command('app:end-expired-sublets')->daily();
 

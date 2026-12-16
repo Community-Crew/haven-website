@@ -41,6 +41,12 @@ class AgendaItemResource extends JsonResource
                 'waitlist_count' => $this->waitlist_count ?? $this->registrations()->waitlisted()->count(),
                 'deadline' => $this->registration_deadline,
                 'is_open' => $this->isRegistrationOpen(),
+                /**
+                 * Asked on signing up. type: short, long, choice (pick one
+                 * of options) or boolean (a tick box; required means it
+                 * must be ticked).
+                 */
+                'questions' => $this->questions(),
             ] : null,
         ];
     }

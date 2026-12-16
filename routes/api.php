@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\Activity\ActivityCheckInController;
+use App\Http\Controllers\Api\Activity\ActivityParticipantsController;
 use App\Http\Controllers\Api\Activity\ActivityRegistrationController;
+use App\Http\Controllers\Api\Activity\CheckInActivitiesController;
 use App\Http\Controllers\Api\Activity\MyActivityRegistrationsController;
 use App\Http\Controllers\Api\Agenda\AgendaIndexController;
 use App\Http\Controllers\Api\Agenda\AgendaShowController;
@@ -129,8 +131,14 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
             ->middleware('throttle:reservation-reads');
         Route::post('/agenda-items/{agendaItem:id}/registration', [ActivityRegistrationController::class, 'store'])->name('activities.registration.store')
             ->middleware('throttle:reservation-writes');
+        Route::patch('/agenda-items/{agendaItem:id}/registration', [ActivityRegistrationController::class, 'update'])->name('activities.registration.update')
+            ->middleware('throttle:reservation-writes');
         Route::delete('/agenda-items/{agendaItem:id}/registration', [ActivityRegistrationController::class, 'destroy'])->name('activities.registration.destroy')
             ->middleware('throttle:reservation-writes');
+        Route::get('/agenda-items/{agendaItem:id}/participants', ActivityParticipantsController::class)->name('activities.participants')
+            ->middleware('throttle:reservation-reads');
+        Route::get('/activities/check-in', CheckInActivitiesController::class)->name('activities.check-in.index')
+            ->middleware('throttle:reservation-reads');
         Route::post('/agenda-items/{agendaItem:id}/check-in', ActivityCheckInController::class)->name('activities.check-in')
             ->middleware('throttle:reservation-reads');
     });

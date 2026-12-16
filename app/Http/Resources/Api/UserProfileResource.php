@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api;
 
 use App\Models\AppSetting;
+use App\Services\ActivityRegistrationService;
 use App\Services\MemberCardService;
 use App\Services\PhoneVerificationService;
 use Illuminate\Http\Request;
@@ -166,6 +167,11 @@ class UserProfileResource extends JsonResource
              * or null when they have none.
              */
             'pass_kind' => app(MemberCardService::class)->kind($this->resource),
+            /**
+             * Organises (or may check passes at) an activity with sign-ups
+             * from today on, so the app offers the scanner for it.
+             */
+            'can_check_in_activities' => app(ActivityRegistrationService::class)->checkInActivities($this->resource)->isNotEmpty(),
         ];
     }
 }

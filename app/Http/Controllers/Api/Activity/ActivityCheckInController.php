@@ -14,16 +14,17 @@ class ActivityCheckInController extends Controller
     /**
      * Check someone in at an activity
      *
-     * For people allowed to check passes (permission `View:CheckMemberCard`).
-     * Send the scanned Haven pass. `result` is checked_in,
+     * For people allowed to check passes (permission `View:CheckMemberCard`),
+     * and for the activity's organiser and organising commission. Send the
+     * scanned Haven pass. `result` is checked_in,
      * already_checked_in, waitlisted, not_registered, or invalid/expired for
      * the pass itself; `kind` is member or resident.
      */
     #[Group('Activities')]
     public function __invoke(Request $request, AgendaItem $agendaItem, ActivityRegistrationService $registrations): JsonResponse
     {
-        abort_unless($request->user()->can('View:CheckMemberCard'), 403);
         abort_unless($agendaItem->registration_enabled, 404);
+        abort_unless($registrations->canCheckIn($request->user(), $agendaItem), 403);
 
         $validated = $request->validate(['code' => ['required', 'string', 'max:64']]);
 

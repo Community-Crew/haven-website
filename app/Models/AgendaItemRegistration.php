@@ -25,6 +25,7 @@ class AgendaItemRegistration extends Model
         'queued_at',
         'checked_in_at',
         'cancelled_at',
+        'answers',
     ];
 
     protected $casts = [
@@ -32,7 +33,18 @@ class AgendaItemRegistration extends Model
         'queued_at' => 'datetime',
         'checked_in_at' => 'datetime',
         'cancelled_at' => 'datetime',
+        'answers' => 'encrypted:array',
     ];
+
+    protected $hidden = ['answers'];
+
+    /**
+     * Answers can be health data (a diet, an allergy): not in the audit log.
+     */
+    protected function auditExcept(): array
+    {
+        return ['updated_at', 'answers'];
+    }
 
     public function agendaItem(): BelongsTo
     {

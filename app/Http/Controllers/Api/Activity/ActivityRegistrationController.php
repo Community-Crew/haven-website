@@ -35,6 +35,9 @@ class ActivityRegistrationController extends Controller
      * Sign up for an activity
      *
      * Joins the waiting list when it's full. Signing up again changes nothing.
+     * `answers` holds the answers to the activity's `registration.questions`,
+     * keyed by question id: text for short/long/choice, true/false for
+     * boolean.
      */
     #[Group('Activities')]
     public function store(Request $request, AgendaItem $agendaItem): JsonResponse
@@ -54,9 +57,35 @@ class ActivityRegistrationController extends Controller
             ], 422);
         }
 
-        $this->registrations->register($user, $agendaItem);
+        $validated = $request->validate($this->registrations->answerRules($agendaItem));
+        $this->registrations->register($user, $agendaItem, $this->registrations->cleanAnswers($agendaItem, $validated['answers'] ?? null));
 
         return response()->json(['data' => $this->state($user, $agendaItem->fresh())]);
+    }
+
+    /**
+     * Change your answers
+     *
+     * Until the activity starts, without losing your spot.
+     */
+    #[Group('Activities')]
+    public function update(Request $request, AgendaItem $agendaItem): JsonResponse
+    {
+        abort_unless($agendaItem->registration_enabled, 404);
+        $registration = $this->registrations->registrationFor($request->user(), $agendaItem);
+
+        if (! $registration || $registration->status === RegistrationStatus::CANCELLED) {
+            return response()->json(['errors' => 'NOT_REGISTERED', 'message' => 'You are not signed up for this activity.'], 422);
+        }
+
+        if (! $agendaItem->startsAt()->isFuture()) {
+            return response()->json(['errors' => 'ACTIVITY_STARTED', 'message' => 'This activity has already started.'], 422);
+        }
+
+        $validated = $request->validate($this->registrations->answerRules($agendaItem));
+        $registration->update(['answers' => $this->registrations->cleanAnswers($agendaItem, $validated['answers'] ?? null) ?: null]);
+
+        return response()->json(['data' => $this->state($request->user(), $agendaItem)]);
     }
 
     /**
@@ -98,6 +127,10 @@ class ActivityRegistrationController extends Controller
             'can_cancel' => $active && $item->startsAt()->isFuture(),
             'refusal' => $active ? null : $this->registrations->refusal($user, $item),
             'spots_left' => $item->spotsLeft(),
+            /** Your own answers, keyed by question id. */
+            'answers' => $active ? (object) ($registration->answers ?? []) : null,
+            /** Organiser, commission or board: may see the participant list. */
+            'can_manage' => $this->registrations->canManage($user, $item),
         ];
     }
 }

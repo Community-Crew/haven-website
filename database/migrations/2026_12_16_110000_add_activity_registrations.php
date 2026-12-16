@@ -15,6 +15,8 @@ return new class extends Migration
             $table->unsignedInteger('capacity')->nullable();
             // Null: open until the activity starts.
             $table->timestamp('registration_deadline')->nullable();
+            // Questions asked on signing up: [{id, label, type, options, required}].
+            $table->json('registration_questions')->nullable();
         });
 
         Schema::create('agenda_item_registrations', function (Blueprint $table) {
@@ -28,6 +30,10 @@ return new class extends Migration
             $table->timestamp('queued_at');
             $table->timestamp('checked_in_at')->nullable();
             $table->timestamp('cancelled_at')->nullable();
+            // Encrypted, keyed by question id. Wiped 30 days after the
+            // activity (app:purge-activity-answers): they can be health
+            // data, like a diet or an allergy.
+            $table->text('answers')->nullable();
             $table->timestamps();
 
             // One live row per person: a cancelled one is replaced on signing up again.
@@ -41,7 +47,7 @@ return new class extends Migration
         Schema::dropIfExists('agenda_item_registrations');
 
         Schema::table('agenda_items', function (Blueprint $table) {
-            $table->dropColumn(['registration_enabled', 'registration_audience', 'capacity', 'registration_deadline']);
+            $table->dropColumn(['registration_enabled', 'registration_audience', 'capacity', 'registration_deadline', 'registration_questions']);
         });
     }
 };
