@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Enums\RegistrationAudience;
+use App\Services\ActivityRegistrationService;
 use App\Traits\Auditable;
 use App\Traits\HasCoverMedia;
 use App\Traits\HasMediaAttachments;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Spatie\Sluggable\HasSlug;
 use Spatie\Sluggable\SlugOptions;
 
@@ -28,6 +32,19 @@ class AgendaItem extends Model
         'user_id',
         'organisation_id',
         'agenda_id',
+        'registration_enabled',
+        'registration_audience',
+        'capacity',
+        'registration_deadline',
+    ];
+
+    // start_date/end_date stay uncast: the API has always sent them as
+    // "Y-m-d H:i:s" in app time, and the app parses that format.
+    protected $casts = [
+        'registration_enabled' => 'boolean',
+        'registration_audience' => RegistrationAudience::class,
+        'capacity' => 'integer',
+        'registration_deadline' => 'datetime',
     ];
 
     /**
@@ -62,6 +79,54 @@ class AgendaItem extends Model
     public function agenda(): BelongsTo
     {
         return $this->belongsTo(Agenda::class);
+    }
+
+    protected static function booted(): void
+    {
+        // A higher (or no) limit frees spots for the waiting list.
+        static::updated(function (AgendaItem $item) {
+            if ($item->wasChanged(['capacity', 'registration_enabled'])) {
+                app(ActivityRegistrationService::class)->promoteFromWaitlist($item);
+            }
+        });
+    }
+
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(AgendaItemRegistration::class);
+    }
+
+    /**
+     * Signing up (and joining the waiting list) closes at the deadline, or
+     * when the activity starts.
+     */
+    public function isRegistrationOpen(): bool
+    {
+        return $this->registration_enabled
+            && $this->startsAt()->isFuture()
+            && ! $this->registration_deadline?->isPast();
+    }
+
+    public function startsAt(): Carbon
+    {
+        return Carbon::parse($this->start_date);
+    }
+
+    public function endsAt(): Carbon
+    {
+        return Carbon::parse($this->end_date);
+    }
+
+    /**
+     * Null when there's no limit.
+     */
+    public function spotsLeft(): ?int
+    {
+        if ($this->capacity === null) {
+            return null;
+        }
+
+        return max(0, $this->capacity - $this->registrations()->registered()->count());
     }
 
     public function getSlugOptions(): SlugOptions

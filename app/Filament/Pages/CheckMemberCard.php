@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\AgendaItem;
+use App\Services\ActivityRegistrationService;
 use App\Services\MemberCardService;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -41,13 +43,26 @@ class CheckMemberCard extends Page
 
     public int $checkedCount = 0;
 
-    public function check(MemberCardService $cards): void
+    /**
+     * With an activity picked, each scan also checks the person in there.
+     */
+    public ?int $activityId = null;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    public ?array $checkIn = null;
+
+    public function check(MemberCardService $cards, ActivityRegistrationService $registrations): void
     {
         if (blank($this->code)) {
             return;
         }
 
-        $this->result = $cards->check(mb_substr($this->code, 0, 64));
+        $code = mb_substr($this->code, 0, 64);
+        $this->result = $cards->check($code);
+        $activity = $this->activityId ? AgendaItem::query()->where('registration_enabled', true)->find($this->activityId) : null;
+        $this->checkIn = $activity ? $registrations->checkIn($activity, $code) : null;
         $this->checkedCount++;
         $this->code = '';
     }
@@ -55,5 +70,23 @@ class CheckMemberCard extends Page
     public function clear(): void
     {
         $this->result = null;
+        $this->checkIn = null;
+    }
+
+    /**
+     * Activities with sign-ups from this morning on, soonest first.
+     *
+     * @return array<int, string>
+     */
+    public function activityOptions(): array
+    {
+        return AgendaItem::query()
+            ->where('registration_enabled', true)
+            ->where('end_date', '>=', now()->subHours(6))
+            ->orderBy('start_date')
+            ->limit(30)
+            ->get()
+            ->mapWithKeys(fn (AgendaItem $item) => [$item->id => $item->startsAt()->format('d/m H:i').' · '.$item->title])
+            ->all();
     }
 }

@@ -26,6 +26,10 @@ class AgendaIndexController extends Controller
         $agendas = Agenda::query()
             ->with(['items' => function ($query) use ($fromDate) {
                 $query->where('start_date', '>=', $fromDate)
+                    ->withCount([
+                        'registrations as registered_count' => fn ($query) => $query->registered(),
+                        'registrations as waitlist_count' => fn ($query) => $query->waitlisted(),
+                    ])
                     ->orderBy('start_date', 'asc');
             }])
             ->when(! $request->user(), function ($query) {

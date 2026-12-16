@@ -6,6 +6,7 @@ use App\Filament\Resources\AgendaItems\Pages\CreateAgendaItem;
 use App\Filament\Resources\AgendaItems\Pages\EditAgendaItem;
 use App\Filament\Resources\AgendaItems\Pages\ListAgendaItems;
 use App\Filament\Resources\AgendaItems\Pages\ViewAgendaItem;
+use App\Filament\Resources\AgendaItems\RelationManagers\RegistrationsRelationManager;
 use App\Filament\Resources\AgendaItems\Schemas\AgendaItemForm;
 use App\Filament\Resources\AgendaItems\Schemas\AgendaItemInfolist;
 use App\Filament\Resources\AgendaItems\Tables\AgendaItemsTable;
@@ -46,7 +47,7 @@ class AgendaItemResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            RegistrationsRelationManager::class,
         ];
     }
 

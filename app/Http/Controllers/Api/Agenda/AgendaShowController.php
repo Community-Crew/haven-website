@@ -26,7 +26,11 @@ class AgendaShowController
         }
 
         $agenda->load(['items' => function ($query) {
-            $query->orderBy('start_date', 'asc');
+            $query->withCount([
+                'registrations as registered_count' => fn ($query) => $query->registered(),
+                'registrations as waitlist_count' => fn ($query) => $query->waitlisted(),
+            ])
+                ->orderBy('start_date', 'asc');
         }]);
 
         return new AgendaResource($agenda);

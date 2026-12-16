@@ -26,6 +26,22 @@ class AgendaItemResource extends JsonResource
             'start_date' => $this->start_date,
             'end_date' => $this->end_date,
             'agenda_id' => $this->agenda_id,
+            /**
+             * Null when people don't sign up for this one. Counts only, no
+             * names; whether *you* are signed up is at
+             * GET /agenda-items/{id}/registration.
+             */
+            'registration' => $this->registration_enabled ? [
+                'audience' => $this->registration_audience,
+                /** Null: no limit. */
+                'capacity' => $this->capacity,
+                'registered_count' => $registered = $this->registered_count ?? $this->registrations()->registered()->count(),
+                /** Null: no limit. */
+                'spots_left' => $this->capacity === null ? null : max(0, $this->capacity - $registered),
+                'waitlist_count' => $this->waitlist_count ?? $this->registrations()->waitlisted()->count(),
+                'deadline' => $this->registration_deadline,
+                'is_open' => $this->isRegistrationOpen(),
+            ] : null,
         ];
     }
 }

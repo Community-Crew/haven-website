@@ -70,6 +70,14 @@ return [
         'mistake' => 'Didn\'t mean to? Reply to this email before :date and we will restore your account.',
     ],
 
+    'activity_waitlist_promoted' => [
+        'subject' => 'A spot opened up: :activity',
+        'greeting' => 'Hi :name,',
+        'body' => 'A spot opened up for :activity. You were on the waiting list and are now signed up.',
+        'when' => 'When',
+        'cancel_hint' => "Can't make it after all? Cancel in the app, so the next person on the waiting list gets your spot.",
+    ],
+
     'footer' => 'Haven Community',
 
 ];

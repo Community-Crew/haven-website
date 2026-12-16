@@ -70,6 +70,14 @@ return [
         'mistake' => 'Was dit niet de bedoeling? Beantwoord deze mail vóór :date, dan zetten we je account terug.',
     ],
 
+    'activity_waitlist_promoted' => [
+        'subject' => 'Er is een plek voor je: :activity',
+        'greeting' => 'Hoi :name,',
+        'body' => 'Er is een plek vrijgekomen bij :activity. Je stond op de wachtlijst en bent nu aangemeld.',
+        'when' => 'Wanneer',
+        'cancel_hint' => 'Kun je toch niet? Meld je dan af in de app, zodat de volgende op de wachtlijst je plek krijgt.',
+    ],
+
     'footer' => 'Haven Community',
 
 ];
