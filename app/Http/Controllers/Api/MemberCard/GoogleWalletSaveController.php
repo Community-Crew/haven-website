@@ -20,16 +20,16 @@ class GoogleWalletSaveController extends Controller
     #[Group('Member card')]
     public function __invoke(Request $request, MemberCardService $cards, GoogleWalletService $google): JsonResponse
     {
-        $membership = $request->user()->currentMembership()->with(['user', 'memberType'])->first();
+        $user = $request->user();
 
-        if (! $cards->hasCard($membership)) {
-            return response()->json(['errors' => 'NO_MEMBER_CARD', 'message' => 'Only active members have a member card.'], 404);
+        if (! $cards->hasCard($user)) {
+            return response()->json(['errors' => 'NO_MEMBER_CARD', 'message' => 'Only residents and active members have a Haven pass.'], 404);
         }
 
         if (! $google->isConfigured()) {
             return response()->json(['errors' => 'WALLET_NOT_CONFIGURED', 'message' => 'Google Wallet is not set up yet.'], 503);
         }
 
-        return response()->json(['data' => ['url' => $google->saveUrl($membership)]]);
+        return response()->json(['data' => ['url' => $google->saveUrl($user)]]);
     }
 }

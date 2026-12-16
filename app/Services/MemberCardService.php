@@ -4,24 +4,33 @@ namespace App\Services;
 
 use App\Enums\MembershipStatus;
 use App\Models\Membership;
+use App\Models\User;
 use App\Support\Totp;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The digital member card. Its QR code is "HAVEN1:<member number>:<code>",
- * where the code is a TOTP from a secret per membership. The app computes it
- * on the phone (so the card works offline), and a Google Wallet pass carries
- * the same secret as a rotating barcode. A screenshot stops working within a
- * minute or two.
+ * The Haven pass: one per person, for current residents and for active
+ * members (who may have moved out, as a beneficiary or erelid). It says
+ * plainly which of the two someone is - LID or BEWONER - because that's what
+ * the person at the door needs to know.
  *
- * Checking always looks up the live membership, so a card stops working the
- * moment a membership ends or is suspended.
+ * Its QR code is "HAVEN2:<user id>:<code>", where the code is a TOTP from a
+ * secret per user. The app computes it on the phone (so the pass works
+ * offline), and a Google Wallet pass carries the same secret as a rotating
+ * barcode. A screenshot stops working within a minute or two. Cards from
+ * before the pass ("HAVEN1:<member number>:<code>") still scan: their
+ * secret moved over with them.
+ *
+ * Checking always looks at the live situation, so a pass stops working the
+ * moment someone moves out or a membership ends or is suspended.
  */
 class MemberCardService
 {
-    public const PREFIX = 'HAVEN1';
+    public const PREFIX = 'HAVEN2';
+
+    public const LEGACY_PREFIX = 'HAVEN1';
 
     public const PERIOD = 30;
 
@@ -33,62 +42,138 @@ class MemberCardService
      */
     public const WINDOW = 2;
 
-    public function hasCard(?Membership $membership): bool
+    public function hasCard(?User $user): bool
     {
-        return $membership?->status === MembershipStatus::ACTIVE && $membership->member_number !== null;
+        return $user !== null && $this->kind($user) !== null;
+    }
+
+    /**
+     * 'member' for an active member (whether or not they live here),
+     * 'resident' for a resident who isn't one, null for neither.
+     *
+     * @return 'member'|'resident'|null
+     */
+    public function kind(User $user): ?string
+    {
+        if ($this->activeMembership($user)) {
+            return 'member';
+        }
+
+        return $user->isCurrentResident() ? 'resident' : null;
+    }
+
+    public function activeMembership(User $user): ?Membership
+    {
+        $membership = $user->currentMembership()->with('memberType')->first();
+
+        return $membership?->status === MembershipStatus::ACTIVE && $membership->member_number !== null ? $membership : null;
     }
 
     /**
      * The secret, created on first use. Raw bytes.
      */
-    public function secretFor(Membership $membership): string
+    public function secretFor(User $user): string
     {
-        if ($membership->card_secret === null) {
-            $membership->forceFill(['card_secret' => base64_encode(Totp::generateSecret())])->save();
+        if ($user->pass_secret === null) {
+            $user->forceFill(['pass_secret' => base64_encode(Totp::generateSecret())])->saveQuietly();
         }
 
-        return base64_decode($membership->card_secret);
+        return base64_decode($user->pass_secret);
     }
 
     /**
      * Issues a new secret, so codes from the old one (a lost phone, a shared
      * wallet pass) stop working.
      */
-    public function resetSecret(Membership $membership): void
+    public function resetSecret(User $user): void
     {
-        $membership->forceFill(['card_secret' => base64_encode(Totp::generateSecret())])->save();
+        $user->forceFill(['pass_secret' => base64_encode(Totp::generateSecret())])->saveQuietly();
     }
 
-    public function payload(Membership $membership, ?int $timestamp = null): string
+    public function pattern(User $user): string
     {
-        $code = Totp::code($this->secretFor($membership), $timestamp ?? time(), self::PERIOD, self::DIGITS);
+        return self::PREFIX.":{$user->getKey()}:{totp}";
+    }
 
-        return self::PREFIX.":{$membership->member_number}:{$code}";
+    public function payload(User $user, ?int $timestamp = null): string
+    {
+        $code = Totp::code($this->secretFor($user), $timestamp ?? time(), self::PERIOD, self::DIGITS);
+
+        return str_replace('{totp}', $code, $this->pattern($user));
     }
 
     /**
-     * What the app needs to show the card and compute codes itself.
+     * What the app needs to show the pass and compute codes itself.
      *
      * @return array<string, mixed>
      */
-    public function card(Membership $membership): array
+    public function card(User $user): array
     {
         return [
-            'member_number' => $membership->member_number,
-            'name' => $membership->user->name,
-            'member_type' => $membership->memberType?->name,
-            'has_voting_rights' => (bool) $membership->has_voting_rights,
-            'is_beneficiary' => (bool) $membership->memberType?->is_beneficiary,
-            'is_honorary' => (bool) $membership->memberType?->is_honorary,
-            'member_since' => $membership->joined_at?->toDateString(),
+            ...$this->holder($user),
             'code' => [
                 'algorithm' => 'TOTP_SHA1',
-                'secret' => bin2hex($this->secretFor($membership)),
+                'secret' => bin2hex($this->secretFor($user)),
                 'period' => self::PERIOD,
                 'digits' => self::DIGITS,
-                'pattern' => self::PREFIX.':'.$membership->member_number.':{totp}',
+                'pattern' => $this->pattern($user),
             ],
         ];
+    }
+
+    /**
+     * Who the pass belongs to and what they are - shown on the pass and to
+     * whoever scans it. Nothing more personal than that.
+     *
+     * @return array<string, mixed>
+     */
+    public function holder(User $user): array
+    {
+        $membership = $user->currentMembership()->with('memberType')->first();
+        $active = $membership?->status === MembershipStatus::ACTIVE;
+
+        return [
+            'kind' => $this->kind($user),
+            'name' => $user->name,
+            'is_resident' => $user->isCurrentResident(),
+            'is_member' => $active && $membership->member_number !== null,
+            'member_number' => $membership?->member_number,
+            'member_type' => $membership?->memberType?->name,
+            'membership_status' => $membership?->status->value,
+            'has_voting_rights' => $active && $membership->has_voting_rights,
+            'is_beneficiary' => (bool) $membership?->memberType?->is_beneficiary,
+            'is_honorary' => (bool) $membership?->memberType?->is_honorary,
+            'member_since' => $active ? $membership->joined_at?->toDateString() : null,
+        ];
+    }
+
+    /**
+     * Resolves a scanned code to its holder, if the code is current.
+     *
+     * @return array{0: 'valid'|'invalid'|'expired', 1: User|null}
+     */
+    public function resolve(string $scanned, ?int $now = null): array
+    {
+        $now ??= time();
+        $digits = self::DIGITS;
+
+        if (preg_match('/^'.self::PREFIX.':(\d{1,10}):(\d{'.$digits.'})$/', trim($scanned), $matches)) {
+            $user = User::find((int) $matches[1]);
+        } elseif (preg_match('/^'.self::LEGACY_PREFIX.':(\d{1,9}):(\d{'.$digits.'})$/', trim($scanned), $matches)) {
+            $user = Membership::query()->where('member_number', (int) $matches[1])->first()?->user;
+        } else {
+            return ['invalid', null];
+        }
+
+        if (! $user || $user->pass_secret === null) {
+            return ['invalid', null];
+        }
+
+        if (! Totp::verify($this->secretFor($user), $matches[2], $now, self::PERIOD, self::DIGITS, self::WINDOW)) {
+            return ['expired', $user];
+        }
+
+        return ['valid', $user];
     }
 
     /**
@@ -97,30 +182,24 @@ class MemberCardService
     public function check(string $scanned, ?int $now = null): array
     {
         $now ??= time();
+        [$result, $user] = $this->resolve($scanned, $now);
 
-        if (! preg_match('/^'.self::PREFIX.':(\d{1,9}):(\d{'.self::DIGITS.'})$/', trim($scanned), $matches)) {
-            return $this->result('invalid', 'This is not a Haven member card.');
+        if ($result === 'invalid') {
+            return $this->result('invalid', 'This is not a Haven pass.');
         }
 
-        [, $number, $code] = $matches;
-        $membership = Membership::query()->with(['user', 'memberType'])->where('member_number', (int) $number)->first();
-
-        if (! $membership || $membership->card_secret === null) {
-            return $this->result('invalid', 'Unknown member number.');
+        if ($result === 'expired') {
+            return $this->result('expired', 'This code has expired. Ask them to show the pass live, not a screenshot.', $user);
         }
 
-        if (! Totp::verify($this->secretFor($membership), $code, $now, self::PERIOD, self::DIGITS, self::WINDOW)) {
-            return $this->result('expired', 'This code has expired. Ask them to show the card live, not a screenshot.', $membership);
-        }
-
-        if ($membership->status !== MembershipStatus::ACTIVE) {
-            return $this->result('inactive', "This membership is {$membership->status->getLabel()}.", $membership);
+        if (! $this->hasCard($user)) {
+            return $this->result('inactive', 'Not a resident or active member anymore.', $user);
         }
 
         // The same code twice within its lifetime: fine at two doors, odd at one.
-        $repeat = ! Cache::add("member-card-scan:{$number}:{$code}", true, self::PERIOD * (2 * self::WINDOW + 1));
+        $repeat = ! Cache::add('member-card-scan:'.hash('sha256', trim($scanned)), true, self::PERIOD * (2 * self::WINDOW + 1));
 
-        return $this->result('valid', 'Valid member card.', $membership, $repeat);
+        return $this->result('valid', $this->kind($user) === 'member' ? 'Valid pass: member.' : 'Valid pass: resident.', $user, $repeat);
     }
 
     /**
@@ -145,21 +224,18 @@ class MemberCardService
     }
 
     /**
+     * `member` is the holder (kept under that name for app versions that
+     * predate the pass).
+     *
      * @return array{result: string, message: string, repeat: bool, member: array<string, mixed>|null}
      */
-    private function result(string $result, string $message, ?Membership $membership = null, bool $repeat = false): array
+    private function result(string $result, string $message, ?User $user = null, bool $repeat = false): array
     {
         return [
             'result' => $result,
             'message' => $message,
             'repeat' => $repeat,
-            'member' => $membership ? [
-                'member_number' => $membership->member_number,
-                'name' => $membership->user->name,
-                'member_type' => $membership->memberType?->name,
-                'has_voting_rights' => (bool) $membership->has_voting_rights,
-                'status' => $membership->status->value,
-            ] : null,
+            'member' => $user ? $this->holder($user) : null,
         ];
     }
 }

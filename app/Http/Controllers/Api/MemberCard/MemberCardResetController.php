@@ -20,18 +20,18 @@ class MemberCardResetController extends Controller
     #[Group('Member card')]
     public function __invoke(Request $request, MemberCardService $cards): JsonResponse
     {
-        $membership = $request->user()->currentMembership()->with(['user', 'memberType'])->first();
+        $user = $request->user();
 
-        if (! $cards->hasCard($membership)) {
-            return response()->json(['errors' => 'NO_MEMBER_CARD', 'message' => 'Only active members have a member card.'], 404);
+        if (! $cards->hasCard($user)) {
+            return response()->json(['errors' => 'NO_MEMBER_CARD', 'message' => 'Only residents and active members have a Haven pass.'], 404);
         }
 
-        $cards->resetSecret($membership);
+        $cards->resetSecret($user);
 
-        if ($membership->google_wallet_issued_at) {
-            SyncGoogleWalletPass::dispatch($membership);
+        if ($user->google_wallet_issued_at) {
+            SyncGoogleWalletPass::dispatch($user);
         }
 
-        return response()->json(['data' => $cards->card($membership)]);
+        return response()->json(['data' => $cards->card($user)]);
     }
 }

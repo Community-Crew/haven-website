@@ -310,6 +310,7 @@ class ResidentOffboardingService
             'birth_date' => null,
             'postal_address' => null,
             'access_tag_hash' => null,
+            'pass_secret' => null,
             'unit_id' => null,
             'previous_unit_id' => null,
             'activated_at' => null,

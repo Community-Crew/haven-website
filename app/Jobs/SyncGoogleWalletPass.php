@@ -2,14 +2,14 @@
 
 namespace App\Jobs;
 
-use App\Models\Membership;
+use App\Models\User;
 use App\Services\GoogleWalletService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
- * Pushes a membership change (ended, suspended, new secret) to its Google
- * Wallet pass. Queued: Google being slow must not hold up the admin.
+ * Pushes a change to someone's pass (moved out, membership ended or
+ * started, new secret) to their Google Wallet pass. Queued: Google being slow must not hold up the admin.
  */
 class SyncGoogleWalletPass implements ShouldQueue
 {
@@ -17,7 +17,7 @@ class SyncGoogleWalletPass implements ShouldQueue
 
     public int $tries = 3;
 
-    public function __construct(public Membership $membership) {}
+    public function __construct(public User $user) {}
 
     public function backoff(): array
     {
@@ -26,6 +26,6 @@ class SyncGoogleWalletPass implements ShouldQueue
 
     public function handle(GoogleWalletService $wallet): void
     {
-        $wallet->sync($this->membership);
+        $wallet->sync($this->user);
     }
 }

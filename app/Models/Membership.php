@@ -32,12 +32,8 @@ class Membership extends Model
         'notes',
     ];
 
-    protected $hidden = ['card_secret'];
-
     protected $casts = [
-        'card_secret' => 'encrypted',
         'member_number' => 'integer',
-        'google_wallet_issued_at' => 'datetime',
         'status' => MembershipStatus::class,
         'joined_at' => 'date',
         'ended_at' => 'date',
@@ -48,7 +44,7 @@ class Membership extends Model
 
     protected function auditExcept(): array
     {
-        return ['updated_at', 'card_secret'];
+        return ['updated_at'];
     }
 
     /**
