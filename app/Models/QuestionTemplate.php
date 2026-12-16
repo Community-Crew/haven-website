@@ -29,7 +29,8 @@ class QuestionTemplate extends Model
     public function copyOfQuestions(): array
     {
         return collect($this->questions ?? [])
-            ->map(fn (array $question) => [...$question, 'id' => Str::lower(Str::random(8))])
+            // Templates from before the check-in switch: on, like a new question.
+            ->map(fn (array $question) => ['show_at_check_in' => true, ...$question, 'id' => Str::lower(Str::random(8))])
             ->values()
             ->all();
     }

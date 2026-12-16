@@ -33,6 +33,9 @@
         .mc__select { width: 100%; border: 1px solid var(--mc-border); border-radius: 0.5rem; padding: 0.5rem 0.75rem; background: transparent; color: var(--mc-strong); margin-bottom: 0.75rem; }
         .mc__select option { color: #000; }
         .mc__checkin { border-radius: 1rem; padding: 1rem 1.5rem; color: #fff; margin-bottom: 1rem; font-size: 1.5rem; font-weight: 800; }
+        .mc__answers { margin-top: 0.75rem; font-size: 1.125rem; font-weight: 600; line-height: 1.4; }
+        .mc__answers dt { display: inline; opacity: 0.85; }
+        .mc__answers dd { display: inline; margin: 0; font-weight: 800; }
     </style>
 
     <div class="mc"
@@ -115,6 +118,13 @@
                     @case('not_registered') Not signed up for this activity @break
                     @default Not checked in
                 @endswitch
+                @if ($checkIn['answers'] ?? [])
+                    <dl class="mc__answers">
+                        @foreach ($checkIn['answers'] as $answer)
+                            <div><dt>{{ $answer['label'] }}:</dt> <dd>{{ is_bool($answer['value']) ? ($answer['value'] ? 'ja' : 'nee') : $answer['value'] }}</dd></div>
+                        @endforeach
+                    </dl>
+                @endif
             </section>
         @endif
 

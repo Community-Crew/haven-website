@@ -262,7 +262,7 @@ function withQuestions(array $attributes = []): AgendaItem
             ['id' => 'diet', 'label' => 'Eten', 'type' => 'choice', 'options' => ['vlees', 'vega', 'vegan'], 'required' => true],
             ['id' => 'allergy', 'label' => 'Allergieën', 'type' => 'short', 'required' => false],
             ['id' => 'rules', 'label' => 'Ik ruim mee op', 'type' => 'boolean', 'required' => true],
-            ['id' => 'plusone', 'label' => 'Ik neem iemand mee', 'type' => 'boolean', 'required' => false],
+            ['id' => 'plusone', 'label' => 'Ik neem iemand mee', 'type' => 'boolean', 'required' => false, 'show_at_check_in' => false],
         ],
         ...$attributes,
     ]);
@@ -350,6 +350,40 @@ it('lets the organiser and commission check people in at their own activity only
     $this->actingAs(activityUser())->getJson('/api/v1/user')->assertJsonPath('data.can_check_in_activities', false);
 });
 
+it('shows the answers when checking someone in', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $organiser = activityUser();
+    $item = withQuestions(['user_id' => $organiser->id]);
+    $guest = activityUser();
+    $this->actingAs($guest)->postJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => ['diet' => 'vegan', 'allergy' => 'pinda', 'rules' => true, 'plusone' => true]])->assertOk();
+    $passes = app(MemberCardService::class);
+
+    $this->actingAs($organiser)->postJson("/api/v1/agenda-items/{$item->id}/check-in", ['code' => $passes->payload($guest)])
+        ->assertJsonPath('data.result', 'checked_in')
+        ->assertJsonPath('data.answers', [
+            ['label' => 'Eten', 'value' => 'vegan'],
+            ['label' => 'Allergieën', 'value' => 'pinda'],
+            ['label' => 'Ik ruim mee op', 'value' => true],
+            // "Ik neem iemand mee" is switched off for check-in.
+        ]);
+
+    // Someone who isn't signed up: nothing to show.
+    $this->postJson("/api/v1/agenda-items/{$item->id}/check-in", ['code' => $passes->payload(activityUser())])
+        ->assertJsonPath('data.result', 'not_registered')
+        ->assertJsonPath('data.answers', []);
+
+    $admin = activityUser();
+    $admin->givePermissionTo(Permission::findOrCreate('View:CheckMemberCard', 'web'));
+    $this->actingAs($admin);
+    Livewire::test(CheckMemberCard::class)
+        ->set('activityId', $item->id)
+        ->set('code', $passes->payload($guest, time() + 30))
+        ->call('check')
+        ->assertSee('Al') // already checked in
+        ->assertSee('Allergieën:')
+        ->assertSee('pinda');
+});
+
 it('wipes answers 30 days after the activity, keeping the registration', function () {
     $item = withQuestions();
     $this->actingAs(activityUser())->postJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => ['diet' => 'vega', 'rules' => true]]);
@@ -374,13 +408,13 @@ it('lets the board set up questions in the admin and export the sign-ups', funct
 
     Livewire::test(EditAgendaItem::class, ['record' => $item->slug])
         ->set('data.registration_questions', [
-            'a' => ['id' => 'diet', 'label' => 'Eten', 'type' => 'choice', 'options' => ['vlees', 'vega'], 'required' => true],
+            'a' => ['id' => 'diet', 'label' => 'Eten', 'type' => 'choice', 'options' => ['vlees', 'vega'], 'required' => true, 'show_at_check_in' => true],
         ])
         ->call('save')
         ->assertHasNoFormErrors();
 
     expect($item->fresh()->questions())->toBe([
-        ['id' => 'diet', 'label' => 'Eten', 'type' => 'choice', 'options' => ['vlees', 'vega'], 'required' => true],
+        ['id' => 'diet', 'label' => 'Eten', 'type' => 'choice', 'options' => ['vlees', 'vega'], 'required' => true, 'show_at_check_in' => true],
     ]);
 
     $this->actingAs(activityUser())->postJson("/api/v1/agenda-items/{$item->id}/registration", ['answers' => ['diet' => 'vega']])->assertOk();
@@ -412,6 +446,7 @@ it('ships standard question templates and loads a copy into an activity', functi
 
     $questions = $item->fresh()->questions();
     expect(array_column($questions, 'label'))->toBe(['Wat eet je?', 'Allergieën of andere dieetwensen', 'Wat eet je?', 'Allergieën of andere dieetwensen'])
+        ->and(array_column($questions, 'show_at_check_in'))->toBe([true, true, true, true])
         // Each copy gets its own ids, so answers never collide.
         ->and(array_unique(array_column($questions, 'id')))->toHaveCount(4)
         ->and(array_column($questions, 'id'))->not->toContain('diet');

@@ -62,6 +62,11 @@ class AgendaItemForm
                 Toggle::make('required')
                     ->helperText(fn (Get $get) => $get('type') === 'boolean' ? 'Required: it must be ticked to sign up.' : null)
                     ->inline(false),
+                Toggle::make('show_at_check_in')
+                    ->label('Show at check-in')
+                    ->helperText('Shown to whoever scans the pass at the door, like a diet or an allergy.')
+                    ->default(true)
+                    ->inline(false),
                 TagsInput::make('options')
                     ->placeholder('Type an option and press Enter')
                     ->required()

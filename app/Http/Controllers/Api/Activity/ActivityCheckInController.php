@@ -18,7 +18,8 @@ class ActivityCheckInController extends Controller
      * and for the activity's organiser and organising commission. Send the
      * scanned Haven pass. `result` is checked_in,
      * already_checked_in, waitlisted, not_registered, or invalid/expired for
-     * the pass itself; `kind` is member or resident.
+     * the pass itself; `kind` is member or resident. `answers` holds their
+     * answers to the sign-up questions (label and value), for the door.
      */
     #[Group('Activities')]
     public function __invoke(Request $request, AgendaItem $agendaItem, ActivityRegistrationService $registrations): JsonResponse

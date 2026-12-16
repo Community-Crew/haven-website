@@ -283,7 +283,7 @@ class ActivityRegistrationService
     /**
      * Checks someone in at the door with their Haven pass.
      *
-     * @return array{result: 'checked_in'|'already_checked_in'|'waitlisted'|'not_registered'|'invalid'|'expired', name: string|null, kind: string|null, is_resident: bool|null, checked_in_at: string|null}
+     * @return array{result: 'checked_in'|'already_checked_in'|'waitlisted'|'not_registered'|'invalid'|'expired', name: string|null, kind: string|null, is_resident: bool|null, checked_in_at: string|null, answers: list<array{label: string, value: string|bool}>}
      */
     public function checkIn(AgendaItem $item, string $scanned): array
     {
@@ -306,23 +306,37 @@ class ActivityRegistrationService
             $registration->update(['checked_in_at' => now()]);
         }
 
-        return $this->checkInResult($result, $user, $registration);
+        return $this->checkInResult($result, $user, $registration, $item);
     }
 
     /**
      * Only what the door needs: organisers see this without any right to
      * check passes in general.
      *
-     * @return array{result: string, name: string|null, kind: string|null, is_resident: bool|null, checked_in_at: string|null}
+     * The answers to questions marked "show at check-in" come along, so the
+     * door sees a diet or an allergy right away: whoever may check in here
+     * may see them (board and organisers).
+     *
+     * @return array{result: string, name: string|null, kind: string|null, is_resident: bool|null, checked_in_at: string|null, answers: list<array{label: string, value: string|bool}>}
      */
-    private function checkInResult(string $result, ?User $user, ?AgendaItemRegistration $registration = null): array
+    private function checkInResult(string $result, ?User $user, ?AgendaItemRegistration $registration = null, ?AgendaItem $item = null): array
     {
+        $given = $registration?->answers ?? [];
+        $answers = $item && $registration && $registration->status !== RegistrationStatus::CANCELLED
+            ? collect($item->questions())
+                ->filter(fn ($question) => $question['show_at_check_in'] && array_key_exists($question['id'], $given))
+                ->map(fn ($question) => ['label' => $question['label'], 'value' => $given[$question['id']]])
+                ->values()
+                ->all()
+            : [];
+
         return [
             'result' => $result,
             'name' => $user?->name,
             'kind' => $user ? $this->passes->kind($user) : null,
             'is_resident' => $user?->isCurrentResident(),
             'checked_in_at' => $registration?->checked_in_at?->toIso8601String(),
+            'answers' => $answers,
         ];
     }
 }

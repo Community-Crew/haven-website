@@ -24,15 +24,15 @@ return new class extends Migration
         $now = now();
         $templates = [
             'Eten (BBQ, diner)' => [
-                ['id' => 'diet', 'label' => 'Wat eet je?', 'type' => 'choice', 'options' => ['Vlees', 'Vegetarisch', 'Veganistisch'], 'required' => true],
-                ['id' => 'allergies', 'label' => 'Allergieën of andere dieetwensen', 'type' => 'short', 'options' => [], 'required' => false],
+                ['id' => 'diet', 'label' => 'Wat eet je?', 'type' => 'choice', 'options' => ['Vlees', 'Vegetarisch', 'Veganistisch'], 'required' => true, 'show_at_check_in' => true],
+                ['id' => 'allergies', 'label' => 'Allergieën of andere dieetwensen', 'type' => 'short', 'options' => [], 'required' => false, 'show_at_check_in' => true],
             ],
             'Iemand meenemen' => [
-                ['id' => 'guest', 'label' => 'Ik neem iemand mee', 'type' => 'boolean', 'options' => [], 'required' => false],
-                ['id' => 'guest_name', 'label' => 'Naam van je gast', 'type' => 'short', 'options' => [], 'required' => false],
+                ['id' => 'guest', 'label' => 'Ik neem iemand mee', 'type' => 'boolean', 'options' => [], 'required' => false, 'show_at_check_in' => true],
+                ['id' => 'guest_name', 'label' => 'Naam van je gast', 'type' => 'short', 'options' => [], 'required' => false, 'show_at_check_in' => true],
             ],
             'Helpen' => [
-                ['id' => 'help', 'label' => 'Ik help mee met opbouwen of opruimen', 'type' => 'boolean', 'options' => [], 'required' => false],
+                ['id' => 'help', 'label' => 'Ik help mee met opbouwen of opruimen', 'type' => 'boolean', 'options' => [], 'required' => false, 'show_at_check_in' => false],
             ],
         ];
 

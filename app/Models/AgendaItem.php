@@ -112,7 +112,7 @@ class AgendaItem extends Model
     /**
      * The questions asked on signing up, normalized.
      *
-     * @return list<array{id: string, label: string, type: 'short'|'long'|'choice'|'boolean', options: list<string>, required: bool}>
+     * @return list<array{id: string, label: string, type: 'short'|'long'|'choice'|'boolean', options: list<string>, required: bool, show_at_check_in: bool}>
      */
     public function questions(): array
     {
@@ -124,6 +124,8 @@ class AgendaItem extends Model
                 'type' => in_array($question['type'] ?? null, ['short', 'long', 'choice', 'boolean'], true) ? $question['type'] : 'short',
                 'options' => array_values(array_filter(array_map('strval', (array) ($question['options'] ?? [])), 'filled')),
                 'required' => (bool) ($question['required'] ?? false),
+                // On unless switched off: the door usually needs a diet or an allergy.
+                'show_at_check_in' => (bool) ($question['show_at_check_in'] ?? true),
             ])
             ->values()
             ->all();
