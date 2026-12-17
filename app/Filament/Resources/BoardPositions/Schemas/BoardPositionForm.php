@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\BoardPositions\Schemas;
 
+use App\Enums\DriveRole;
+use App\Models\BoardPosition;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -33,6 +35,15 @@ class BoardPositionForm
                     ->preload()
                     ->visible(fn ($get) => blank($get('organisation_id')))
                     ->helperText('Which permission role holding this position grants.'),
+                // Only commissions have shared drives.
+                Select::make('drive_role')
+                    ->label('Access to the commission\'s shared drive')
+                    ->options(DriveRole::options())
+                    ->placeholder('No access')
+                    ->visible(fn ($get) => filled($get('organisation_id')))
+                    ->helperText(fn (?BoardPosition $record): string => 'Everyone holding this position gets this through a Google group'
+                        .($record?->google_group_email ? " ({$record->google_group_email})" : '')
+                        .'. Positions that need an NDA only once it\'s signed.'),
                 TextInput::make('sort_order')
                     ->numeric()
                     ->default(0)

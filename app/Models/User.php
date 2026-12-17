@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\MembershipStatus;
 use App\Jobs\SyncGoogleWalletPass;
+use App\Services\CommissionDriveSync;
+use App\Services\GoogleAccountSync;
 use App\Services\ResidentOffboardingService;
 use App\Support\Phone;
 use App\Traits\Auditable;
@@ -53,11 +55,13 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
     protected $attributes = [
         'locale' => 'nl',
         'theme' => 'system',
+        'google_account_managed' => false,
     ];
 
     protected $fillable = [
         'name',
         'email',
+        'google_email',
         'keycloak_id',
         'unit_id',
         'previous_unit_id',
@@ -86,6 +90,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         'privacy_policy_accepted_at' => 'datetime',
         'moved_out_at' => 'datetime',
         'anonymized_at' => 'datetime',
+        'google_account_managed' => 'boolean',
     ];
 
     /**
@@ -163,6 +168,25 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         static::updated(function (User $user) {
             if ($user->google_wallet_issued_at && $user->wasChanged(['activated_at', 'moved_out_at', 'anonymized_at'])) {
                 SyncGoogleWalletPass::dispatch($user);
+            }
+
+            // Commission drive groups hold their address.
+            if ($user->wasChanged(['email', 'anonymized_at'])) {
+                CommissionDriveSync::queueForUser($user);
+            }
+
+            if ($user->wasChanged('anonymized_at')) {
+                GoogleAccountSync::queue($user);
+            }
+
+            // An admin linked (or unlinked) an account by hand.
+            if ($user->wasChanged('google_email')) {
+                CommissionDriveSync::queueForUser($user);
+
+                if (GoogleAccountSync::enabled()) {
+                    $id = $user->id;
+                    dispatch(fn (GoogleAccountSync $accounts) => ($fresh = User::find($id)) ? $accounts->pushToKeycloak($fresh) : null)->afterCommit();
+                }
             }
         });
     }

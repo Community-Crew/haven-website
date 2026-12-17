@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DriveRole;
 use App\Observers\BoardPositionObserver;
 use App\Services\UserRoleSyncService;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -27,11 +28,13 @@ class BoardPosition extends Model
         'sort_order',
         'requires_nda',
         'nda_text',
+        'drive_role',
     ];
 
     protected $casts = [
         'sort_order' => 'integer',
         'requires_nda' => 'boolean',
+        'drive_role' => DriveRole::class,
     ];
 
     public function organisation(): BelongsTo

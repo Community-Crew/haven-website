@@ -25,6 +25,7 @@ class Organisation extends Model
         'image_path',
         'is_commission',
         'nda_text',
+        'google_drive_id',
     ];
 
     protected $casts = [

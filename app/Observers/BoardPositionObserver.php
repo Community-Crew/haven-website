@@ -3,6 +3,8 @@
 namespace App\Observers;
 
 use App\Models\BoardPosition;
+use App\Services\CommissionDriveSync;
+use App\Services\GoogleWorkspaceService;
 use App\Services\Keycloak\KeycloakAdminService;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
@@ -77,5 +79,31 @@ class BoardPositionObserver
                 ->danger()
                 ->send();
         }
+    }
+
+    /**
+     * A drive role picked or changed: the group's access on the drive
+     * follows.
+     */
+    public function updated(BoardPosition $position): void
+    {
+        if ($position->wasChanged('drive_role')) {
+            CommissionDriveSync::queue($position);
+        }
+    }
+
+    /**
+     * A removed position's group keeps nothing on the drive.
+     */
+    public function deleted(BoardPosition $position): void
+    {
+        $driveId = $position->organisation?->google_drive_id;
+        $permissionId = $position->google_drive_permission_id;
+
+        if (! $driveId || ! $permissionId || ! CommissionDriveSync::enabled()) {
+            return;
+        }
+
+        dispatch(fn (GoogleWorkspaceService $google) => $google->removeDriveAccess($driveId, $permissionId))->afterCommit();
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Observers;
 
 use App\Models\BoardPositionAssignment;
+use App\Services\CommissionDriveSync;
+use App\Services\GoogleAccountSync;
 
 /**
  * Grants/revokes a BoardPositionAssignment's role (subject to
@@ -16,6 +18,9 @@ class BoardPositionAssignmentObserver
         if ($assignment->isActive()) {
             $assignment->boardPosition->grantRoleFor($assignment->user);
         }
+
+        CommissionDriveSync::queue($assignment->boardPosition);
+        GoogleAccountSync::queue($assignment->user);
     }
 
     public function updated(BoardPositionAssignment $assignment): void
@@ -29,6 +34,9 @@ class BoardPositionAssignmentObserver
         } else {
             $assignment->boardPosition->revokeRoleFor($assignment->user);
         }
+
+        CommissionDriveSync::queue($assignment->boardPosition);
+        GoogleAccountSync::queue($assignment->user);
     }
 
     /**
@@ -40,5 +48,11 @@ class BoardPositionAssignmentObserver
         if ($assignment->isActive()) {
             $assignment->boardPosition->revokeRoleFor($assignment->user);
         }
+    }
+
+    public function deleted(BoardPositionAssignment $assignment): void
+    {
+        CommissionDriveSync::queue($assignment->boardPosition);
+        GoogleAccountSync::queue($assignment->user);
     }
 }

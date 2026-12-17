@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Users\Schemas;
 use App\Models\RegistrationCode;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\GoogleAccountSync;
 use App\Support\Phone;
 use Closure;
 use Filament\Actions\Action;
@@ -30,6 +31,21 @@ class UserForm
                     ->label('Email address')
                     ->email()
                     ->required(),
+                // Normally filled in by Haven when someone gets a commission
+                // position; an admin can link an existing Workspace account
+                // (their own, say), which Haven then uses but never
+                // suspends or moves.
+                TextInput::make('google_email')
+                    ->label('Google Workspace account')
+                    ->email()
+                    ->nullable()
+                    ->unique(ignoreRecord: true)
+                    ->endsWith(fn (): array => array_values(array_unique(['@'.config('google_workspace.accounts.domain'), '@'.config('google_workspace.group_domain')])))
+                    ->visible(fn (?User $record): bool => GoogleAccountSync::enabled() || filled($record?->google_email))
+                    ->disabled(fn (?User $record): bool => (bool) $record?->google_account_managed)
+                    ->helperText(fn (?User $record): string => $record?->google_account_managed
+                        ? 'Made by Haven for their commission position; suspended when they no longer hold one.'
+                        : 'Made automatically when they get a commission position. Fill in to use an existing account instead - Haven never suspends an account it didn\'t make.'),
                 TextInput::make('phone')
                     ->label('Phone number')
                     ->tel()
