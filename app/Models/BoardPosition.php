@@ -105,12 +105,38 @@ class BoardPosition extends Model
         app(UserRoleSyncService::class)->addRole($user, $this->shieldRole);
     }
 
+    /**
+     * Takes this position's role (and Keycloak group) away from $user -
+     * unless another position they still actively hold grants the same
+     * role. Global board positions have their role picked by hand and
+     * usually share one (Chair, Secretary and Treasurer all grant the
+     * board role), so ending one of two such positions mustn't cost the
+     * person the role they still hold through the other.
+     */
     public function revokeRoleFor(User $user): void
     {
-        if (! $this->shieldRole) {
+        if (! $this->shieldRole || $this->roleStillGrantedElsewhereFor($user)) {
             return;
         }
 
         app(UserRoleSyncService::class)->removeRole($user, $this->shieldRole);
+    }
+
+    /**
+     * Whether a different position $user actively holds grants this
+     * position's role, NDA permitting. This position itself never counts:
+     * callers revoke because its own assignment or signature is ending,
+     * even if that row is still in the database at this point.
+     */
+    private function roleStillGrantedElsewhereFor(User $user): bool
+    {
+        return BoardPositionAssignment::query()
+            ->where('user_id', $user->id)
+            ->whereNull('ended_at')
+            ->where('board_position_id', '!=', $this->id)
+            ->whereHas('boardPosition', fn ($query) => $query->where('shield_role_id', $this->shield_role_id))
+            ->with('boardPosition')
+            ->get()
+            ->contains(fn (BoardPositionAssignment $assignment): bool => $assignment->boardPosition->ndaSatisfiedFor($user));
     }
 }

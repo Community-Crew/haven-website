@@ -6,12 +6,12 @@ use App\Enums\MembershipStatus;
 use App\Filament\Resources\MemberTypes\MemberTypeResource;
 use App\Filament\Resources\Sublets\SubletResource;
 use App\Filament\Resources\Users\UserResource;
+use App\Filament\Support\AdminUi;
 use App\Models\AppSetting;
 use App\Models\Membership;
 use App\Models\MembershipDocument;
 use App\Models\Sublet;
 use App\Models\User;
-use App\Services\PhoneVerificationService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\RichEditor;
 use Filament\Notifications\Notification;
@@ -42,20 +42,26 @@ class ListUsers extends ListRecords
                 ->badge(fn () => Membership::readyForReview()->count() ?: null)
                 ->badgeColor('warning')
                 ->url(fn () => UserResource::getUrl('verify'))
-                ->visible(fn () => VerifyMembers::canAccess()),
+                ->visible(fn () => VerifyMembers::canAccess())
+                // The workspace tabs link there in the compact layout.
+                ->hidden(fn (): bool => AdminUi::isCompact()),
             Action::make('memberTypes')
                 ->label('Member types')
                 ->icon(Heroicon::Tag)
                 ->color('gray')
                 ->url(fn () => MemberTypeResource::getUrl('index'))
-                ->visible(fn () => MemberTypeResource::canViewAny()),
+                ->visible(fn () => MemberTypeResource::canViewAny())
+                // The workspace tabs link there in the compact layout.
+                ->hidden(fn (): bool => AdminUi::isCompact()),
             Action::make('sublets')
                 ->label('Sublets')
                 ->icon(Heroicon::OutlinedKey)
                 ->color('gray')
                 ->badge(fn () => Sublet::query()->running()->count() ?: null)
                 ->url(fn () => SubletResource::getUrl('index'))
-                ->visible(fn () => SubletResource::canViewAny()),
+                ->visible(fn () => SubletResource::canViewAny())
+                // The workspace tabs link there in the compact layout.
+                ->hidden(fn (): bool => AdminUi::isCompact()),
             Action::make('toggleApplications')
                 ->label(fn () => AppSetting::membershipApplicationsOpen() ? 'Applications: open' : 'Applications: closed')
                 ->icon(fn () => AppSetting::membershipApplicationsOpen() ? Heroicon::LockOpen : Heroicon::LockClosed)
@@ -73,26 +79,16 @@ class ListUsers extends ListRecords
 
                     Notification::make()->title($open ? 'Membership applications opened' : 'Membership applications closed')->success()->send();
                 }),
-            Action::make('togglePhoneVerification')
-                ->label(fn () => AppSetting::phoneVerificationRequired() ? 'Phone verification: required' : 'Phone verification: optional')
+            Action::make('phoneNumbers')
+                ->label('Phone numbers')
                 ->icon(Heroicon::DevicePhoneMobile)
                 ->color('gray')
-                ->visible(fn () => (bool) Auth::user()?->can('Update:Membership'))
-                ->requiresConfirmation()
-                ->modalHeading(fn () => AppSetting::phoneVerificationRequired() ? 'Make phone verification optional?' : 'Require phone verification?')
-                ->modalDescription(fn () => AppSetting::phoneVerificationRequired()
-                    ? 'Residents can reserve again with any real-looking phone number.'
-                    : (app(PhoneVerificationService::class)->enabled()
-                        ? 'Residents can only reserve after verifying their phone number over WhatsApp. The app asks them to when they try to reserve.'
-                        : 'WhatsApp isn\'t set up on the server (WHATSAPP_NUMBER / WHATSAPP_APP_SECRET), so nobody could verify - turn this on once it is.'))
-                ->modalSubmitAction(fn ($action) => $action->disabled(! AppSetting::phoneVerificationRequired() && ! app(PhoneVerificationService::class)->enabled()))
-                ->modalSubmitActionLabel(fn () => AppSetting::phoneVerificationRequired() ? 'Make optional' : 'Require')
-                ->action(function () {
-                    $required = ! AppSetting::phoneVerificationRequired();
-                    AppSetting::set(AppSetting::PHONE_VERIFICATION_REQUIRED, $required);
-
-                    Notification::make()->title($required ? 'Phone verification required' : 'Phone verification optional')->success()->send();
-                }),
+                ->badge(fn () => User::query()->withSharedPhone()->whereNull('anonymized_at')->count() ?: null)
+                ->badgeColor('danger')
+                ->url(fn () => UserResource::getUrl('phones'))
+                ->visible(fn () => PhoneNumbers::canAccess())
+                // The workspace tabs link there in the compact layout.
+                ->hidden(fn (): bool => AdminUi::isCompact()),
             Action::make('membershipDocuments')
                 ->label('Statutes & house rules')
                 ->icon(Heroicon::DocumentText)

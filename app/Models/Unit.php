@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Traits\Auditable;
 use Database\Factories\UnitFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +35,21 @@ class Unit extends Model
      * subletter, who's there in a resident's place. What max_residents is
      * about.
      */
+    /**
+     * Units with more registered residents than they have room for.
+     * Subletters don't count: they're living there in someone's place.
+     */
+    public function scopeOverRegistered(Builder $query): Builder
+    {
+        return $query->whereRaw('
+            max_residents < (
+                SELECT COUNT(*) FROM users
+                WHERE users.unit_id = units.id
+                AND '.self::NOT_A_SUBLETTER_SQL.'
+            )
+        ');
+    }
+
     public function tenants(): HasMany
     {
         return $this->users()->whereDoesntHave('subletIn');

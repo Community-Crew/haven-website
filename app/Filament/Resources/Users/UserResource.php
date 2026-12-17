@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Users;
 
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Filament\Resources\Users\Pages\PhoneNumbers;
 use App\Filament\Resources\Users\Pages\VerifyMembers;
 use App\Filament\Resources\Users\Pages\ViewUser;
 use App\Filament\Resources\Users\RelationManagers\BoardPositionAssignmentsRelationManager;
@@ -78,6 +79,7 @@ class UserResource extends Resource
             'index' => ListUsers::route('/'),
             // Before 'view' so /verify isn't captured as a {record}.
             'verify' => VerifyMembers::route('/verify'),
+            'phones' => PhoneNumbers::route('/phones'),
             'view' => ViewUser::route('/{record}'),
             'edit' => EditUser::route('/{record}/edit'),
         ];

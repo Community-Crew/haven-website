@@ -97,6 +97,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         'remember_token',
         'pass_secret',
         'phone',
+        'phone_hash',
         'birth_date',
         'access_tag_hash',
         'postal_address',
@@ -116,6 +117,33 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         return hash_hmac('sha256', $normalized, (string) config('app.key'));
     }
 
+    /**
+     * Phone numbers are stored encrypted; this keyed hash of the (already
+     * E.164) number is what gets compared instead - for numbers shared
+     * between accounts and for looking someone up by number.
+     */
+    public static function hashPhone(?string $phone): ?string
+    {
+        if (blank($phone)) {
+            return null;
+        }
+
+        return hash_hmac('sha256', 'phone:'.$phone, (string) config('app.key'));
+    }
+
+    /**
+     * Accounts whose number is also on another account.
+     */
+    public function scopeWithSharedPhone(Builder $query): Builder
+    {
+        return $query->whereIn('phone_hash', fn ($sub) => $sub
+            ->select('phone_hash')
+            ->from('users')
+            ->whereNotNull('phone_hash')
+            ->groupBy('phone_hash')
+            ->havingRaw('COUNT(*) > 1'));
+    }
+
     protected static function booted(): void
     {
         // A verification is for one number: changing it (or clearing it on
@@ -124,6 +152,10 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         static::saving(function (User $user) {
             if ($user->isDirty('phone') && ! $user->isDirty('phone_verified_at')) {
                 $user->phone_verified_at = null;
+            }
+
+            if ($user->isDirty('phone')) {
+                $user->phone_hash = self::hashPhone($user->phone);
             }
         });
 
@@ -468,16 +500,36 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
      */
     private function isRoleSuppressedByNda(Role $role): bool
     {
-        $position = BoardPosition::where('shield_role_id', $role->getKey())
-            ->where('requires_nda', true)
-            ->first();
+        // Several positions can grant one role (global board positions
+        // usually share the board role), and only some may need an NDA.
+        // What counts is the positions this user actually holds: one of
+        // them with its NDA cleared (or not needing one) is enough.
+        $held = BoardPositionAssignment::query()
+            ->where('user_id', $this->id)
+            ->whereNull('ended_at')
+            ->whereHas('boardPosition', fn (Builder $query) => $query->where('shield_role_id', $role->getKey()))
+            ->with('boardPosition')
+            ->get();
 
-        return $position !== null && ! $position->ndaSatisfiedFor($this);
+        if ($held->isNotEmpty()) {
+            return ! $held->contains(fn (BoardPositionAssignment $assignment): bool => $assignment->boardPosition->ndaSatisfiedFor($this));
+        }
+
+        // A role given some other way (by hand, not through a position):
+        // gated if an NDA position grants it and none of those NDAs is
+        // signed by this user.
+        $gating = BoardPosition::where('shield_role_id', $role->getKey())
+            ->where('requires_nda', true)
+            ->get();
+
+        return $gating->isNotEmpty()
+            && ! $gating->contains(fn (BoardPosition $position): bool => $position->ndaSatisfiedFor($this));
     }
 
     /**
      * Keep Keycloak tokens and the remember token out of the audit trail -
      * they're secrets, not the kind of change history an audit log is for.
+     * admin_ui is just a display preference (AdminUi), not worth an entry.
      *
      * Note: can't call parent::auditExcept() here - Auditable is a trait,
      * not a parent class, so `parent::` falls through to Eloquent's magic
@@ -486,6 +538,6 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
      */
     protected function auditExcept(): array
     {
-        return ['updated_at', 'remember_token', 'keycloak_token', 'keycloak_refresh_token', 'pass_secret', 'phone', 'birth_date', 'access_tag_hash', 'postal_address'];
+        return ['updated_at', 'remember_token', 'keycloak_token', 'keycloak_refresh_token', 'pass_secret', 'phone', 'phone_hash', 'birth_date', 'access_tag_hash', 'postal_address', 'admin_ui'];
     }
 }

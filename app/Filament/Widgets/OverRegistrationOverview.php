@@ -23,13 +23,7 @@ class OverRegistrationOverview extends StatsOverviewWidget
         $totalUsers = User::count();
         $totalUnits = Unit::count();
 
-        $overRegisteredCount = Unit::whereRaw('
-            max_residents < (
-                SELECT COUNT(*) FROM users
-                WHERE users.unit_id = units.id
-                AND '.Unit::NOT_A_SUBLETTER_SQL.'
-            )
-        ')->count();
+        $overRegisteredCount = Unit::query()->overRegistered()->count();
 
         return [
             Stat::make('Total Units', $totalUnits)

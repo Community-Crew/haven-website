@@ -31,6 +31,8 @@ class ReservationPageActions
             ->icon(Heroicon::OutlinedPhoto)
             ->color('gray')
             ->visible(fn () => ReservationCheckResource::canViewAny())
+            // The workspace tabs link there in the compact layout.
+            ->hidden(fn (): bool => AdminUi::isCompact())
             ->url(fn () => ReservationCheckResource::getUrl('index'));
     }
 }

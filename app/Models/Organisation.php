@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Spatie\Sluggable\HasSlug;
 use Spatie\Sluggable\SlugOptions;
 
@@ -42,6 +43,14 @@ class Organisation extends Model
     public function boardPositions(): HasMany
     {
         return $this->hasMany(BoardPosition::class);
+    }
+
+    /**
+     * Who holds (or held) this commission's positions.
+     */
+    public function boardPositionAssignments(): HasManyThrough
+    {
+        return $this->hasManyThrough(BoardPositionAssignment::class, BoardPosition::class);
     }
 
     public function getSlugOptions(): SlugOptions

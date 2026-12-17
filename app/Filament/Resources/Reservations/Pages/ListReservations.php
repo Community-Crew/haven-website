@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Reservations\Pages;
 use App\Enums\CheckVerificationStatus;
 use App\Filament\Resources\ReservationChecks\ReservationCheckResource;
 use App\Filament\Resources\Reservations\ReservationResource;
+use App\Filament\Support\AdminUi;
 use App\Filament\Support\ReservationPageActions;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -31,7 +32,9 @@ class ListReservations extends ListRecords
                 ->label('Agenda')
                 ->icon(Heroicon::OutlinedCalendarDays)
                 ->color('gray')
-                ->url(ReservationResource::getUrl('index')),
+                ->url(ReservationResource::getUrl('index'))
+                // The workspace tabs link there in the compact layout.
+                ->hidden(fn (): bool => AdminUi::isCompact()),
             CreateAction::make(),
         ];
     }
