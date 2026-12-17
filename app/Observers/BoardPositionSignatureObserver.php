@@ -2,8 +2,11 @@
 
 namespace App\Observers;
 
+use App\Models\BoardPosition;
 use App\Models\BoardPositionAssignment;
 use App\Models\BoardPositionSignature;
+use App\Services\CommissionDriveSync;
+use App\Services\GoogleAccountSync;
 
 /**
  * BoardPosition::grantRoleFor() already refuses to grant a requires_nda
@@ -21,12 +24,33 @@ class BoardPositionSignatureObserver
     public function created(BoardPositionSignature $signature): void
     {
         $this->resync($signature);
+        $this->queueDriveSync($signature);
     }
 
     public function updated(BoardPositionSignature $signature): void
     {
         if ($signature->wasChanged('signed_at')) {
             $this->resync($signature);
+            $this->queueDriveSync($signature);
+        }
+    }
+
+    public function deleted(BoardPositionSignature $signature): void
+    {
+        $this->queueDriveSync($signature);
+    }
+
+    /**
+     * The drive groups follow the same NDA rule as the role.
+     */
+    private function queueDriveSync(BoardPositionSignature $signature): void
+    {
+        if ($position = BoardPosition::with('organisation')->find($signature->board_position_id)) {
+            CommissionDriveSync::queue($position);
+        }
+
+        if ($signature->user) {
+            GoogleAccountSync::queue($signature->user);
         }
     }
 

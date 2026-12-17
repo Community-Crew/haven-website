@@ -268,4 +268,30 @@ class KeycloakAdminService
 
         $this->throwIfFailed($response, 'Keycloak user deletion failed');
     }
+
+    /**
+     * Sets one attribute on a user, keeping the others: Keycloak replaces
+     * the whole attribute map on update, so it's read first. Null removes it.
+     */
+    public function setUserAttribute(string $keycloakUserId, string $name, ?string $value): void
+    {
+        $response = Http::withToken($this->token())->get($this->adminApiBase()."/users/{$keycloakUserId}");
+        $this->throwIfFailed($response, 'Keycloak user lookup failed');
+
+        $user = $response->json();
+        $attributes = $user['attributes'] ?? [];
+
+        if ($value === null) {
+            unset($attributes[$name]);
+        } else {
+            $attributes[$name] = [$value];
+        }
+
+        $response = Http::withToken($this->token())->put($this->adminApiBase()."/users/{$keycloakUserId}", [
+            ...$user,
+            'attributes' => (object) $attributes,
+        ]);
+
+        $this->throwIfFailed($response, 'Keycloak user update failed');
+    }
 }

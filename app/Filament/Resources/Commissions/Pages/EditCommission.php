@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Commissions\Pages;
 
+use App\Filament\Resources\Commissions\CommissionDriveActions;
 use App\Filament\Resources\Commissions\CommissionResource;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -14,6 +15,7 @@ class EditCommission extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            CommissionDriveActions::group(),
             ViewAction::make(),
             DeleteAction::make(),
         ];

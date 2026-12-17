@@ -18,6 +18,10 @@ Schedule::command('app:anonymize-former-residents')->daily();
 // after the activity.
 Schedule::command('app:purge-activity-answers')->daily();
 
+// Commission drive access normally changes as positions change; this
+// catches failed syncs and changes made by hand in Google. No mail.
+Schedule::command('app:sync-commission-drives')->dailyAt('04:00');
+
 // A sublet's ends_on is its last day; it ends the night after.
 Schedule::command('app:end-expired-sublets')->daily();
 
