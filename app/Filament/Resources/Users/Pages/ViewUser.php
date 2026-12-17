@@ -6,6 +6,7 @@ use App\Filament\Concerns\LogsRecordView;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\AccountLifecycleActions;
 use App\Filament\Support\MembershipReviewActions;
+use App\Filament\Support\PhoneActions;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -23,6 +24,11 @@ class ViewUser extends ViewRecord
             MembershipReviewActions::reject(),
             MembershipReviewActions::appointHonorary(),
             EditAction::make(),
+            ActionGroup::make(PhoneActions::all())
+                ->label('Phone')
+                ->icon('heroicon-m-device-phone-mobile')
+                ->color('gray')
+                ->button(),
             ActionGroup::make(AccountLifecycleActions::all())
                 ->label('Account')
                 ->icon('heroicon-m-user-circle')

@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Filament\Pages\Dashboard as AdminDashboard;
+use App\Filament\Widgets\Compact\KeyFigures;
+use App\Filament\Widgets\Compact\NeedsAttention;
+use App\Filament\Widgets\Compact\RecentActivity;
+use App\Filament\Widgets\Compact\UpcomingActivities;
+use App\Filament\Widgets\Compact\UpcomingBookings;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use Filament\Pages\Dashboard;
 use Filament\Widgets\AccountWidget;
@@ -199,6 +205,7 @@ return [
         'prefix' => 'view',
         'exclude' => [
             Dashboard::class,
+            AdminDashboard::class,
         ],
     ],
 
@@ -219,6 +226,13 @@ return [
         'exclude' => [
             AccountWidget::class,
             FilamentInfoWidget::class,
+            // The compact dashboard's widgets check the resource behind
+            // each figure instead of having permissions of their own.
+            KeyFigures::class,
+            NeedsAttention::class,
+            RecentActivity::class,
+            UpcomingActivities::class,
+            UpcomingBookings::class,
         ],
     ],
 

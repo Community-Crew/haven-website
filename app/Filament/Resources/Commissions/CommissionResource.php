@@ -6,6 +6,7 @@ use App\Filament\Resources\Commissions\Pages\CreateCommission;
 use App\Filament\Resources\Commissions\Pages\EditCommission;
 use App\Filament\Resources\Commissions\Pages\ListCommissions;
 use App\Filament\Resources\Commissions\Pages\ViewCommission;
+use App\Filament\Resources\Commissions\RelationManagers\BoardPositionAssignmentsRelationManager;
 use App\Filament\Resources\Commissions\Schemas\CommissionForm;
 use App\Filament\Resources\Commissions\Schemas\CommissionInfolist;
 use App\Filament\Resources\Commissions\Tables\CommissionsTable;
@@ -54,7 +55,7 @@ class CommissionResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            BoardPositionAssignmentsRelationManager::class,
         ];
     }
 

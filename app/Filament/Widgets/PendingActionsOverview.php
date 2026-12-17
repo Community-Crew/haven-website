@@ -32,7 +32,7 @@ class PendingActionsOverview extends StatsOverviewWidget
      * auto-rejection from months ago doesn't need fresh attention, but one
      * from yesterday does.
      */
-    protected const RECENT_DAYS = 7;
+    public const RECENT_DAYS = 7;
 
     protected function getStats(): array
     {

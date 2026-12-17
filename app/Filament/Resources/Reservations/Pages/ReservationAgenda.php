@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Reservations\Pages;
 
 use App\Enums\ReservationStatus;
 use App\Filament\Resources\Reservations\ReservationResource;
+use App\Filament\Support\AdminUi;
 use App\Filament\Support\ReservationPageActions;
 use App\Models\Reservation;
 use App\Models\Room;
@@ -101,7 +102,9 @@ class ReservationAgenda extends Page
                 ->label('Table')
                 ->icon(Heroicon::OutlinedTableCells)
                 ->color('gray')
-                ->url(ReservationResource::getUrl('list')),
+                ->url(ReservationResource::getUrl('list'))
+                // The workspace tabs link there in the compact layout.
+                ->hidden(fn (): bool => AdminUi::isCompact()),
             CreateAction::make(),
         ];
     }

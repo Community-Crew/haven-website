@@ -1,0 +1,523 @@
+/*
+ * Haven admin - compact layout.
+ *
+ * Only loaded for admins who switched to it (App\Filament\Support\AdminUi),
+ * so nothing here needs scoping: the classic look never sees this file.
+ * Filament's own CSS lives in cascade layers; these rules are unlayered, so
+ * they win without needing extra specificity.
+ *
+ * Calm and tidy: a grey-white canvas, white cards with hairline borders,
+ * Filament's normal type sizes with somewhat tighter tables and gaps. Haven shows in the navy
+ * sidebar and buttons, with yellow only as a small marker for "you are
+ * here" and "needs you". Palettes: HavenColors. Structure (workspaces and
+ * their tabs): Workspaces.
+ */
+
+:root {
+    --haven-navy: #091d4b;
+    --haven-yellow: #ffbf38;
+    --haven-light-blue: #95d3de;
+    --haven-cream: #f3e7d5;
+
+    --haven-canvas: #f4f5f7;
+    --haven-card: #ffffff;
+    --haven-card-head: #f8f9fb;
+    --haven-border: #e3e6eb;
+    --haven-border-strong: #d3d8e0;
+    --haven-ink: #111827;
+    --haven-ink-muted: #5b6474;
+    --haven-accent: var(--haven-navy);
+    --haven-hover: #f3f5f8;
+}
+
+:root.dark {
+    --haven-canvas: #0b1120;
+    --haven-card: #111a2c;
+    --haven-card-head: #142036;
+    --haven-border: rgb(255 255 255 / 0.07);
+    --haven-border-strong: rgb(255 255 255 / 0.12);
+    --haven-ink: #e7eaf0;
+    --haven-ink-muted: #94a0b4;
+    --haven-accent: var(--haven-light-blue);
+    --haven-hover: rgb(255 255 255 / 0.04);
+
+    /* Navy links and highlights would vanish on a dark canvas. */
+    --primary-400: oklch(0.83 0.07 210);
+    --primary-500: oklch(0.78 0.08 210);
+}
+
+.fi-body {
+    --topbar-height: 3.5rem;
+    background-color: var(--haven-canvas);
+    color: var(--haven-ink);
+    font-feature-settings: 'cv11', 'ss01';
+}
+
+.fi-ta-text,
+.fi-wi-stats-overview-stat-value,
+.fi-badge,
+.haven-list-time {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---- Topbar ----------------------------------------------------------- */
+
+.fi-topbar,
+:root.dark .fi-topbar {
+    background-color: var(--haven-card);
+    box-shadow: none;
+}
+
+.fi-topbar-ctn {
+    border-bottom: 1px solid var(--haven-border);
+}
+
+.fi-topbar .fi-logo {
+    color: var(--haven-accent);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+/* ---- Sidebar: Haven navy ---------------------------------------------- */
+
+.fi-sidebar,
+.fi-sidebar-header,
+:root.dark .fi-sidebar,
+:root.dark .fi-sidebar-header {
+    background-color: var(--haven-navy);
+    box-shadow: none;
+}
+
+.fi-sidebar-header .fi-logo {
+    color: var(--haven-cream);
+}
+
+.fi-sidebar-nav {
+    padding-block: 0.875rem;
+}
+
+.fi-sidebar-nav-groups {
+    row-gap: 0.125rem;
+}
+
+.fi-sidebar-group-items {
+    row-gap: 0.125rem;
+}
+
+.fi-sidebar-item-btn {
+    position: relative;
+    padding-block: 0.5rem;
+}
+
+.fi-sidebar-item-btn > .fi-icon,
+:root.dark .fi-sidebar-item-btn > .fi-icon {
+    color: rgb(243 231 213 / 0.55);
+}
+
+.fi-sidebar-item-label,
+:root.dark .fi-sidebar-item-label {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: rgb(243 231 213 / 0.85);
+}
+
+.fi-sidebar-item-btn:hover,
+:root.dark .fi-sidebar-item-btn:hover {
+    background-color: rgb(255 255 255 / 0.06);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn,
+:root.dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background-color: rgb(255 255 255 / 0.1);
+}
+
+/* The yellow "you are here" marker. */
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn::before {
+    content: '';
+    position: absolute;
+    inset-block: 0.375rem;
+    inset-inline-start: -0.5rem;
+    width: 3px;
+    border-radius: 2px;
+    background-color: var(--haven-yellow);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label,
+:root.dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon,
+:root.dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label {
+    color: #ffffff;
+}
+
+.fi-sidebar-group-label,
+:root.dark .fi-sidebar-group-label {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgb(243 231 213 / 0.5);
+}
+
+/* ---- Workspace tabs (Workspaces, rendered above each page) ------------ */
+
+.haven-workspace {
+    display: flex;
+    align-items: flex-end;
+    gap: 1.25rem;
+    border-bottom: 1px solid var(--haven-border);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.haven-workspace-label {
+    flex: none;
+    padding-bottom: 0.625rem;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--haven-ink-muted);
+}
+
+.haven-workspace-tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.haven-workspace-tab {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.625rem 0.625rem;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--haven-ink-muted);
+    text-decoration: none;
+}
+
+.haven-workspace-tab:hover {
+    color: var(--haven-ink);
+}
+
+.haven-workspace-tab.is-active {
+    border-bottom-color: var(--haven-accent);
+    color: var(--haven-ink);
+    font-weight: 600;
+}
+
+.haven-workspace-tab:focus-visible {
+    outline: 2px solid var(--haven-yellow);
+    outline-offset: -2px;
+    border-radius: var(--radius-md);
+}
+
+.haven-workspace-badge {
+    min-width: 1.125rem;
+    padding: 0 0.3125rem;
+    border-radius: 999px;
+    background-color: var(--haven-yellow);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+    text-align: center;
+    color: var(--haven-navy);
+}
+
+/* ---- Page header ------------------------------------------------------ */
+
+.fi-page-header-main-ctn {
+    padding-block: 1rem;
+    row-gap: 0.75rem;
+}
+
+.fi-page-content {
+    row-gap: 0.75rem;
+}
+
+.fi-header {
+    gap: 0.5rem;
+}
+
+.fi-header-heading,
+:root.dark .fi-header-heading {
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--haven-ink);
+}
+
+.fi-header-subheading {
+    margin-top: 0.125rem;
+    font-size: var(--text-sm);
+    color: var(--haven-ink-muted);
+}
+
+.fi-header-actions-ctn {
+    gap: 0.375rem;
+}
+
+/* The workspace tabs already say where you are. */
+.fi-breadcrumbs {
+    display: none;
+}
+
+.fi-sc.fi-sc-has-gap {
+    gap: 0.75rem;
+}
+
+.fi-sc-form {
+    gap: 0.875rem;
+}
+
+/* Primary buttons: navy; on the dark canvas, light blue. */
+:root.dark .fi-btn.fi-color-primary:not(.fi-outlined) {
+    background-color: var(--haven-light-blue);
+    color: var(--haven-navy);
+}
+
+:root.dark .fi-btn.fi-color-primary:not(.fi-outlined) .fi-icon {
+    color: var(--haven-navy);
+}
+
+/* ---- Cards: white, hairline border, no shadow ------------------------- */
+
+.fi-section:not(.fi-section-not-contained),
+.fi-ta-ctn,
+:root.dark .fi-section:not(.fi-section-not-contained),
+:root.dark .fi-ta-ctn {
+    background-color: var(--haven-card);
+    box-shadow: 0 0 0 1px var(--haven-border);
+}
+
+.fi-section .fi-section:not(.fi-section-not-contained),
+.fi-section .fi-ta-ctn {
+    box-shadow: 0 0 0 1px var(--haven-border);
+}
+
+.fi-section-header {
+    padding-block: 0.625rem;
+}
+
+.fi-section-header-heading {
+    font-weight: 600;
+    color: var(--haven-ink);
+}
+
+.fi-input-wrp,
+.fi-dropdown-panel {
+    --tw-shadow: 0 0 #0000;
+}
+
+/* ---- Tables ----------------------------------------------------------- */
+
+.fi-ta-header-cell,
+:root.dark .fi-ta-header-cell {
+    padding-block: 0.5rem;
+    background-color: var(--haven-card-head);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--haven-ink-muted);
+}
+
+.fi-ta-header-cell button {
+    text-transform: inherit;
+    letter-spacing: inherit;
+}
+
+.fi-ta-text:not(.fi-inline),
+.fi-ta-icon:not(.fi-inline),
+.fi-ta-image:not(.fi-inline),
+.fi-ta-color:not(.fi-inline),
+.fi-ta-select:not(.fi-inline),
+.fi-ta-text-input:not(.fi-inline),
+.fi-ta-checkbox:not(.fi-inline),
+.fi-ta-cell:has(.fi-ta-actions),
+.fi-ta-cell:has(.fi-ta-record-checkbox),
+.fi-ta-cell.fi-ta-selection-cell {
+    padding-block: 0.625rem;
+}
+
+.fi-ta-text-description {
+    font-size: var(--text-xs);
+}
+
+.fi-ta-header {
+    padding-block: 0.625rem;
+}
+
+.fi-ta-row.fi-striped,
+:root.dark .fi-ta-row.fi-striped {
+    background-color: var(--haven-card-head);
+}
+
+.fi-ta-row:hover,
+.fi-ta-row.fi-striped:hover {
+    background-color: var(--haven-hover);
+}
+
+.fi-ta-empty-state {
+    padding-block: 1.25rem;
+}
+
+.fi-ta-empty-state .fi-ta-empty-state-icon-bg {
+    margin-bottom: 0.5rem;
+    padding: 0.5rem;
+}
+
+.fi-ta-empty-state-heading {
+    font-size: var(--text-sm);
+}
+
+/* ---- Stats: one joined strip ------------------------------------------ */
+
+.fi-wi-stats-overview .fi-sc-has-gap {
+    gap: 0;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background-color: var(--haven-card);
+    box-shadow: 0 0 0 1px var(--haven-border);
+}
+
+.fi-wi-stats-overview-stat,
+:root.dark .fi-wi-stats-overview-stat {
+    padding: 0.875rem 1.25rem;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: inset -1px 0 0 var(--haven-border), inset 0 -1px 0 var(--haven-border);
+}
+
+.fi-wi-stats-overview-stat:hover {
+    background-color: var(--haven-hover);
+}
+
+.fi-wi-stats-overview-stat-label,
+:root.dark .fi-wi-stats-overview-stat-label {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--haven-ink-muted);
+}
+
+.fi-wi-stats-overview-stat-value,
+:root.dark .fi-wi-stats-overview-stat-value {
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 700;
+    color: var(--haven-ink);
+}
+
+.fi-wi-stats-overview-stat .fi-wi-stats-overview-stat-content {
+    row-gap: 0.125rem;
+}
+
+.fi-wi-stats-overview-stat-description {
+    font-size: var(--text-xs);
+}
+
+/* ---- Compact dashboard ------------------------------------------------ */
+
+.haven-dashboard-columns .fi-sc-has-gap,
+.haven-dashboard-columns {
+    gap: 0.75rem;
+}
+
+/* A small yellow dot: the to-do list. */
+.haven-attention .fi-section-header-heading::before {
+    content: '';
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-inline-end: 0.5rem;
+    border-radius: 999px;
+    background-color: var(--haven-yellow);
+    vertical-align: 0.05em;
+}
+
+.haven-attention .fi-section-content,
+.haven-recent .fi-section-content {
+    padding: 0 !important;
+}
+
+.haven-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.haven-list > li + li {
+    border-top: 1px solid var(--haven-border);
+}
+
+.haven-list-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 1.25rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.haven-list-row:hover {
+    background-color: var(--haven-hover);
+}
+
+.haven-list-row:focus-visible {
+    outline: 2px solid var(--haven-yellow);
+    outline-offset: -2px;
+}
+
+.haven-list-icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--haven-ink-muted);
+}
+
+.haven-list-main {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+}
+
+.haven-list-label {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--haven-ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.haven-list-hint,
+.haven-list-time {
+    font-size: var(--text-xs);
+    color: var(--haven-ink-muted);
+}
+
+.haven-list-time {
+    flex: none;
+}
+
+.haven-empty {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    font-size: var(--text-sm);
+    color: var(--haven-ink-muted);
+}
+
+.haven-empty-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--success-600);
+}
