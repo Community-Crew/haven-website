@@ -90,4 +90,8 @@ jobs:
           php artisan config:cache
           php artisan route:cache
           php artisan view:cache
+          php artisan event:cache
+          # Caches Filament's component discovery and Blade icons; without it
+          # every admin request rescans components and reads icon SVGs from disk.
+          php artisan filament:optimize
           sudo systemctl reload php8.4-fpm
