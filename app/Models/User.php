@@ -485,47 +485,91 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
             return false;
         }
 
+        $suppressed = $this->ndaSuppressedRoleIds();
+
         $usableRoles = $permission->roles->reject(
-            fn (Role $role) => $this->isRoleSuppressedByNda($role)
+            fn (Role $role) => isset($suppressed[$role->getKey()])
         );
 
         return $this->hasRole($usableRoles);
     }
 
     /**
-     * Deliberately not cached: this needs to be live (unmarking a
-     * signature must affect the very next permission check, even against
-     * the same already-loaded User instance - a queue worker/artisan
-     * command run, or a Pest test, could easily do exactly that within one
-     * process). It's one cheap indexed query either way - Spatie's own
-     * permission/role data is already cached separately from this.
+     * Per user: the ids of the roles their NDAs currently block, as keys.
+     * Worked out once (three queries) instead of on every permission check:
+     * an admin page makes hundreds of checks, and doing this per check per
+     * role cost thousands of queries and seconds per page.
+     *
+     * @var array<int, array<int, true>>
      */
-    private function isRoleSuppressedByNda(Role $role): bool
+    private static array $ndaSuppressedRoles = [];
+
+    /**
+     * Forgets what ndaSuppressedRoleIds() worked out, so the next permission
+     * check reads the NDA state fresh. Called whenever a position, an
+     * assignment or a signature changes (their models' booted()), and by a
+     * queue worker before each job, so a change still counts at once, also
+     * against an already-loaded User in the same process.
+     */
+    public static function forgetNdaState(): void
     {
-        // Several positions can grant one role (global board positions
-        // usually share the board role), and only some may need an NDA.
-        // What counts is the positions this user actually holds: one of
-        // them with its NDA cleared (or not needing one) is enough.
+        self::$ndaSuppressedRoles = [];
+    }
+
+    /**
+     * @return array<int, true>
+     */
+    private function ndaSuppressedRoleIds(): array
+    {
+        return self::$ndaSuppressedRoles[$this->getKey()] ??= $this->computeNdaSuppressedRoleIds();
+    }
+
+    /**
+     * Several positions can grant one role (global board positions usually
+     * share the board role), and only some may need an NDA. What counts is
+     * the positions this user actually holds: one of them with its NDA
+     * cleared (or not needing one) is enough. A role given some other way
+     * (by hand, not through a position) is blocked if an NDA position grants
+     * it and none of those NDAs is signed by this user.
+     *
+     * @return array<int, true>
+     */
+    private function computeNdaSuppressedRoleIds(): array
+    {
+        $signed = BoardPositionSignature::query()
+            ->where('user_id', $this->id)
+            ->whereNotNull('signed_at')
+            ->pluck('board_position_id')
+            ->flip();
+
+        $satisfied = fn (BoardPosition $position): bool => ! $position->requires_nda || $signed->has($position->id);
+
         $held = BoardPositionAssignment::query()
             ->where('user_id', $this->id)
             ->whereNull('ended_at')
-            ->whereHas('boardPosition', fn (Builder $query) => $query->where('shield_role_id', $role->getKey()))
             ->with('boardPosition')
-            ->get();
+            ->get()
+            ->pluck('boardPosition')
+            ->filter(fn (?BoardPosition $position) => $position?->shield_role_id !== null)
+            ->groupBy('shield_role_id');
 
-        if ($held->isNotEmpty()) {
-            return ! $held->contains(fn (BoardPositionAssignment $assignment): bool => $assignment->boardPosition->ndaSatisfiedFor($this));
+        $gating = BoardPosition::query()
+            ->where('requires_nda', true)
+            ->whereNotNull('shield_role_id')
+            ->get()
+            ->groupBy('shield_role_id');
+
+        $suppressed = [];
+
+        foreach ($held->keys()->merge($gating->keys())->unique() as $roleId) {
+            $positions = $held->get($roleId) ?? $gating->get($roleId);
+
+            if (! $positions->contains($satisfied)) {
+                $suppressed[(int) $roleId] = true;
+            }
         }
 
-        // A role given some other way (by hand, not through a position):
-        // gated if an NDA position grants it and none of those NDAs is
-        // signed by this user.
-        $gating = BoardPosition::where('shield_role_id', $role->getKey())
-            ->where('requires_nda', true)
-            ->get();
-
-        return $gating->isNotEmpty()
-            && ! $gating->contains(fn (BoardPosition $position): bool => $position->ndaSatisfiedFor($this));
+        return $suppressed;
     }
 
     /**

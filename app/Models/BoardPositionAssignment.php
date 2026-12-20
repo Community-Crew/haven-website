@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Observers\BoardPositionAssignmentObserver;
+use App\Traits\ForgetsNdaState;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[ObservedBy(BoardPositionAssignmentObserver::class)]
 class BoardPositionAssignment extends Model
 {
+    use ForgetsNdaState;
+
     protected $fillable = [
         'user_id',
         'board_position_id',

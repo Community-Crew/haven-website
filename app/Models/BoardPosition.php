@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Observers\BoardPositionObserver;
 use App\Services\UserRoleSyncService;
+use App\Traits\ForgetsNdaState;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,8 @@ use Spatie\Permission\Models\Role;
 #[ObservedBy(BoardPositionObserver::class)]
 class BoardPosition extends Model
 {
+    use ForgetsNdaState;
+
     protected $fillable = [
         'name',
         'organisation_id',
