@@ -27,6 +27,16 @@ class AgendaItemResource extends JsonResource
             'end_date' => $this->end_date,
             'agenda_id' => $this->agenda_id,
             /**
+             * Who organises it, like a commission or café Meteor.
+             *
+             * @var array{id: int, name: string, slug: string}|null
+             */
+            'organisation' => $this->whenLoaded('organisation', fn () => $this->organisation ? [
+                'id' => $this->organisation->id,
+                'name' => $this->organisation->name,
+                'slug' => $this->organisation->slug,
+            ] : null),
+            /**
              * Null when people don't sign up for this one. Counts only, no
              * names; whether *you* are signed up is at
              * GET /agenda-items/{id}/registration.

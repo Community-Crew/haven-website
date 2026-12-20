@@ -81,6 +81,14 @@ it('signs a resident up and shows the counts on the agenda', function () {
         ->assertJsonPath('data.items.0.registration.audience', 'residents');
 });
 
+it('says who organises each activity on the agenda', function () {
+    $item = makeActivity(['registration_enabled' => false]);
+    $organisation = ['id' => $item->organisation->id, 'name' => 'Activiteitencommissie', 'slug' => $item->organisation->slug];
+
+    $this->getJson("/api/v1/agendas/{$item->agenda->slug}")->assertJsonPath('data.items.0.organisation', $organisation);
+    $this->getJson('/api/v1/agendas')->assertJsonPath('data.0.items.0.organisation', $organisation);
+});
+
 it('shows no registration block on ordinary agenda items', function () {
     $item = makeActivity(['registration_enabled' => false]);
 
