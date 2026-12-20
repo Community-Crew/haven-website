@@ -26,7 +26,7 @@ class AgendaShowController
         }
 
         $agenda->load(['items' => function ($query) {
-            $query->withCount([
+            $query->with('organisation:id,name,slug')->withCount([
                 'registrations as registered_count' => fn ($query) => $query->registered(),
                 'registrations as waitlist_count' => fn ($query) => $query->waitlisted(),
             ])

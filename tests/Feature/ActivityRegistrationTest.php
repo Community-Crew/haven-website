@@ -81,6 +81,14 @@ it('signs a resident up and shows the counts on the agenda', function () {
         ->assertJsonPath('data.items.0.registration.audience', 'residents');
 });
 
+it('says who organises each activity on the agenda', function () {
+    $item = makeActivity(['registration_enabled' => false]);
+    $organisation = ['id' => $item->organisation->id, 'name' => 'Activiteitencommissie', 'slug' => $item->organisation->slug];
+
+    $this->getJson("/api/v1/agendas/{$item->agenda->slug}")->assertJsonPath('data.items.0.organisation', $organisation);
+    $this->getJson('/api/v1/agendas')->assertJsonPath('data.0.items.0.organisation', $organisation);
+});
+
 it('shows no registration block on ordinary agenda items', function () {
     $item = makeActivity(['registration_enabled' => false]);
 
@@ -400,7 +408,7 @@ it('wipes answers 30 days after the activity, keeping the registration', functio
 it('lets the board set up questions in the admin and export the sign-ups', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $admin = activityUser();
-    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem'] as $permission) {
+    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem', 'ManageAllOrganisations:AgendaItem'] as $permission) {
         $admin->givePermissionTo(Permission::findOrCreate($permission, 'web'));
     }
     $item = makeActivity();
@@ -429,7 +437,7 @@ it('lets the board set up questions in the admin and export the sign-ups', funct
 it('ships standard question templates and loads a copy into an activity', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $admin = activityUser();
-    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem'] as $permission) {
+    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem', 'ManageAllOrganisations:AgendaItem'] as $permission) {
         $admin->givePermissionTo(Permission::findOrCreate($permission, 'web'));
     }
     $item = makeActivity();

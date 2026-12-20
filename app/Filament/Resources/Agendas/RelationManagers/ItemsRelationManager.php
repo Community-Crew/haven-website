@@ -2,9 +2,7 @@
 
 namespace App\Filament\Resources\Agendas\RelationManagers;
 
-use App\Filament\Resources\AgendaItems\Schemas\AgendaItemForm;
-use App\Filament\Support\MediaCoverPicker;
-use App\Filament\Support\MediaRichEditor;
+use App\Filament\Resources\AgendaItems\AgendaItemResource;
 use App\Models\AgendaItem;
 use App\Models\User;
 use Filament\Actions\BulkActionGroup;
@@ -17,15 +15,12 @@ use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 class ItemsRelationManager extends RelationManager
 {
@@ -33,49 +28,11 @@ class ItemsRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'title';
 
-    public function form(Schema $schema): Schema
-    {
-        return $schema
-            ->components([
-                TextInput::make('title')
-                    ->required()
-                    ->live(onBlur: true)
-                    ->columnSpanFull(),
-                TextInput::make('short_description')
-                    ->required()
-                    ->maxLength(255)
-                    ->columnSpanFull(),
-                MediaRichEditor::make('description', 'agenda-items')
-                    ->required()
-                    ->columnSpanFull(),
-                DateTimePicker::make('start_date')
-                    ->required(),
-                DateTimePicker::make('end_date')
-                    ->required()
-                    ->after('start_date'),
-                Select::make('user_id')
-                    ->label('Organiser')
-                    ->relationship('user', 'name')
-                    ->getOptionLabelFromRecordUsing(fn (User $record) => "{$record->name} ({$record->email})")
-                    ->searchable()
-                    ->preload()
-                    ->required(),
-                Select::make('organisation_id')
-                    ->label('Organisation')
-                    ->relationship('organisation', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->required(),
-                Section::make('Item Image')
-                    ->description('Manage the public cover image for this agenda item.')
-                    ->schema(MediaCoverPicker::formComponents(AgendaItemForm::COVER_STATE_KEY, AgendaItemForm::COVER_COLLECTION)),
-            ]);
-    }
-
     public function table(Table $table): Table
     {
         return $table
             ->recordTitleAttribute('title')
+            ->modifyQueryUsing(fn (Builder $query) => ($user = Auth::user()) instanceof User ? $query->manageableBy($user) : $query->whereRaw('1 = 0'))
             ->columns([
                 TextColumn::make('title')
                     ->searchable(),
@@ -104,37 +61,17 @@ class ItemsRelationManager extends RelationManager
             ->filters([
                 TrashedFilter::make(),
             ])
+            // Adding and editing go through the activity's own pages, so
+            // there's one form (with sign-up, repeat and image) to keep up.
             ->headerActions([
                 CreateAction::make()
-                    ->after(fn (AgendaItem $record, array $data) => MediaCoverPicker::sync(
-                        $record,
-                        AgendaItemForm::COVER_STATE_KEY,
-                        AgendaItemForm::COVER_COLLECTION,
-                        $data,
-                    )),
+                    ->url(fn (): string => AgendaItemResource::getUrl('create', ['agenda' => $this->getOwnerRecord()->getKey()])),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->url(fn (AgendaItem $record): string => AgendaItemResource::getUrl('view', ['record' => $record])),
                 EditAction::make()
-                    // EditAction::make() already sets its own ->fillForm() default (the
-                    // record's attributesToArray()) in its setUp(); calling ->fillForm()
-                    // again *replaces* that closure rather than adding to it, so this
-                    // has to reproduce the default and merge the cover data into it,
-                    // not just return the cover data alone.
-                    ->fillForm(fn (AgendaItem $record): array => [
-                        ...$record->attributesToArray(),
-                        ...MediaCoverPicker::hydrate(
-                            $record,
-                            AgendaItemForm::COVER_STATE_KEY,
-                            AgendaItemForm::COVER_COLLECTION,
-                        ),
-                    ])
-                    ->after(fn (AgendaItem $record, array $data) => MediaCoverPicker::sync(
-                        $record,
-                        AgendaItemForm::COVER_STATE_KEY,
-                        AgendaItemForm::COVER_COLLECTION,
-                        $data,
-                    )),
+                    ->url(fn (AgendaItem $record): string => AgendaItemResource::getUrl('edit', ['record' => $record])),
                 DeleteAction::make(),
                 RestoreAction::make(),
                 ForceDeleteAction::make(),

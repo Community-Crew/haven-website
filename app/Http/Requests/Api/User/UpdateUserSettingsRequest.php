@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\User;
 
 use App\Http\Requests\Api\BaseApiRequest;
 use App\Models\User;
+use App\Support\UserPreferences;
 use Illuminate\Validation\Rule;
 
 class UpdateUserSettingsRequest extends BaseApiRequest
@@ -32,6 +33,13 @@ class UpdateUserSettingsRequest extends BaseApiRequest
              * @example dark
              */
             'theme' => ['sometimes', 'string', Rule::in(User::THEMES)],
+            /**
+             * App preferences, partially: only the ones sent change.
+             * agenda_design is "classic" or "new".
+             *
+             * @example {"agenda_design": "new"}
+             */
+            ...UserPreferences::rules(),
         ];
     }
 }

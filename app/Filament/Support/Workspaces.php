@@ -82,7 +82,8 @@ final class Workspaces
             ], fn () => ReservationResource::getNavigationBadge()),
 
             self::workspace('activities', 'Activities', 'heroicon-o-sparkles', [
-                self::tab('Activities', fn () => AgendaItemResource::getUrl('index'), fn () => AgendaItemResource::canViewAny(), ['resources.agenda-items.*']),
+                self::tab('Calendar', fn () => AgendaItemResource::getUrl('index'), fn () => AgendaItemResource::canViewAny(), ['resources.agenda-items.index']),
+                self::tab('Activities', fn () => AgendaItemResource::getUrl('list'), fn () => AgendaItemResource::canViewAny(), ['resources.agenda-items.*']),
                 self::tab('Agendas', fn () => AgendaResource::getUrl('index'), fn () => AgendaResource::canViewAny(), ['resources.agendas.*']),
                 self::tab('Question templates', fn () => QuestionTemplateResource::getUrl('index'), fn () => QuestionTemplateResource::canViewAny(), ['resources.question-templates.*']),
             ]),

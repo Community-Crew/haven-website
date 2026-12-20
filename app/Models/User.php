@@ -72,6 +72,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         'birth_date',
         'access_tag_hash',
         'postal_address',
+        'preferences',
     ];
 
     protected $casts = [
@@ -86,6 +87,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         'privacy_policy_accepted_at' => 'datetime',
         'moved_out_at' => 'datetime',
         'anonymized_at' => 'datetime',
+        'preferences' => 'array',
     ];
 
     /**
