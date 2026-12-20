@@ -35,7 +35,7 @@ class UserResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $applications = Membership::readyForReview()->count();
+        $applications = Membership::readyForReviewCount();
 
         return $applications > 0 ? (string) $applications : null;
     }

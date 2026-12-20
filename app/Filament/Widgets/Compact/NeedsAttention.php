@@ -75,7 +75,7 @@ class NeedsAttention extends Widget
             $items[] = [
                 'label' => 'Membership applications to verify',
                 'hint' => 'documents accepted',
-                'count' => Membership::readyForReview()->count(),
+                'count' => Membership::readyForReviewCount(),
                 'color' => 'warning',
                 'icon' => 'heroicon-m-identification',
                 'url' => UserResource::getUrl('verify'),

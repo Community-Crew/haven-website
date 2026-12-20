@@ -38,7 +38,7 @@ class PendingActionsOverview extends StatsOverviewWidget
     {
         $pendingReservations = Reservation::query()->where('status', ReservationStatus::PENDING)->count();
 
-        $pendingChecks = ReservationCheck::query()->where('verification_status', CheckVerificationStatus::PENDING)->count();
+        $pendingChecks = ReservationCheck::pendingCount();
         $flaggedChecks = ReservationCheck::query()
             ->where('verification_status', CheckVerificationStatus::PENDING)
             ->whereNotNull('flag_reason')

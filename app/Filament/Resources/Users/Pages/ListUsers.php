@@ -39,7 +39,7 @@ class ListUsers extends ListRecords
             Action::make('verifyMembers')
                 ->label('Verify members')
                 ->icon(Heroicon::Identification)
-                ->badge(fn () => Membership::readyForReview()->count() ?: null)
+                ->badge(fn () => Membership::readyForReviewCount() ?: null)
                 ->badgeColor('warning')
                 ->url(fn () => UserResource::getUrl('verify'))
                 ->visible(fn () => VerifyMembers::canAccess())
@@ -126,7 +126,7 @@ class ListUsers extends ListRecords
             'all' => Tab::make('All'),
             'applications' => Tab::make('Applications')
                 // Only what the board can act on; the rest waits on the applicant.
-                ->badge(fn () => Membership::readyForReview()->count() ?: null)
+                ->badge(fn () => Membership::readyForReviewCount() ?: null)
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query
                     ->whereHas('memberships', fn (Builder $membership) => $membership->where('status', MembershipStatus::PENDING))

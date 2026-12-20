@@ -52,7 +52,7 @@ final class Workspaces
      */
     public static function all(): array
     {
-        $applications = fn (): ?string => self::count(Membership::readyForReview()->count());
+        $applications = fn (): ?string => self::count(Membership::readyForReviewCount());
         $sharedPhones = fn (): ?string => self::count(User::query()->withSharedPhone()->whereNull('anonymized_at')->count());
 
         return [
