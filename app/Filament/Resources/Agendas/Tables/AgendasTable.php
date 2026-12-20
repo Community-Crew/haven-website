@@ -28,6 +28,9 @@ class AgendasTable
                     ->badge(),
                 IconColumn::make('public')
                     ->boolean(),
+                TextColumn::make('organisation.name')
+                    ->label('Belongs to')
+                    ->placeholder('Haven'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

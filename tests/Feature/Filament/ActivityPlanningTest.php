@@ -27,7 +27,8 @@ beforeEach(function () {
 
     $this->meteor = Organisation::create(['name' => 'Meteor', 'is_commission' => false]);
     $this->haven = Organisation::create(['name' => 'Activiteitencommissie', 'is_commission' => true]);
-    $this->cafe = Agenda::create(['name' => 'Café', 'description' => 'Café Meteor']);
+    // Café Meteor's own agenda; Activiteiten is Haven's.
+    $this->cafe = Agenda::create(['name' => 'Café', 'description' => 'Café Meteor', 'organisation_id' => $this->meteor->id]);
     $this->activities = Agenda::create(['name' => 'Activiteiten', 'description' => 'Activiteiten']);
 });
 
@@ -109,8 +110,8 @@ it('shows a full planner everything', function () {
 });
 
 it('needs only a title and times, filling in the rest', function () {
-    // Meteor's last activity was in the café agenda: the next one goes there too.
-    plannedActivity($this->meteor, '2026-10-01 20:00', ['agenda_id' => $this->cafe->id]);
+    // Meteor's own agenda, even though its last activity went elsewhere.
+    plannedActivity($this->meteor, '2026-10-01 20:00');
     $member = meteorBoardMember();
     $this->actingAs($member);
 
@@ -263,4 +264,39 @@ it('gives roles that could already change activities access to all of them', fun
 
     expect($role->fresh()->hasPermissionTo(AgendaItem::MANAGE_ALL_PERMISSION))->toBeTrue()
         ->and($viewer->fresh()->hasPermissionTo(AgendaItem::MANAGE_ALL_PERMISSION))->toBeFalse();
+});
+
+it('keeps an external committee to its own agendas', function () {
+    $this->actingAs(meteorBoardMember());
+
+    Livewire::withQueryParams(['agenda' => $this->activities->id])
+        ->test(CreateAgendaItem::class)
+        ->set('data.title', 'Elsewhere')
+        ->set('data.start_date', '2026-11-06 20:00:00')
+        ->set('data.end_date', '2026-11-06 22:00:00')
+        ->set('data.agenda_id', $this->activities->id)
+        ->call('create')
+        ->assertHasFormErrors(['agenda_id']);
+
+    expect(AgendaItem::where('title', 'Elsewhere')->exists())->toBeFalse()
+        ->and(Agenda::usableBy(auth()->user())->pluck('id')->all())->toBe([$this->cafe->id]);
+});
+
+it('lets an external committee keep an older activity in another agenda', function () {
+    $item = plannedActivity($this->meteor, '2026-11-06 20:00');
+    $this->actingAs(meteorBoardMember());
+
+    Livewire::test(EditAgendaItem::class, ['record' => $item->getRouteKey()])
+        ->set('data.title', 'Renamed')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($item->fresh()->title)->toBe('Renamed');
+});
+
+it('lets a full planner use every agenda', function () {
+    $this->actingAs(planner(['ViewAny:AgendaItem', 'Create:AgendaItem'], all: true));
+
+    expect(Agenda::usableBy(auth()->user())->pluck('id')->sort()->values()->all())
+        ->toBe(collect([$this->cafe->id, $this->activities->id])->sort()->values()->all());
 });
