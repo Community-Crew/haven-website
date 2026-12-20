@@ -19,17 +19,17 @@ beforeEach(function () {
 it('returns the defaults for a new user', function () {
     $this->getJson('/api/v1/user/settings')
         ->assertOk()
-        ->assertExactJson(['data' => ['locale' => 'nl', 'theme' => 'system']]);
+        ->assertExactJson(['data' => ['locale' => 'nl', 'theme' => 'system', 'preferences' => ['agenda_design' => 'classic']]]);
 });
 
 it('updates only the settings that are sent', function () {
     $this->patchJson('/api/v1/user/settings', ['theme' => 'dark'])
         ->assertOk()
-        ->assertExactJson(['data' => ['locale' => 'nl', 'theme' => 'dark']]);
+        ->assertExactJson(['data' => ['locale' => 'nl', 'theme' => 'dark', 'preferences' => ['agenda_design' => 'classic']]]);
 
     $this->patchJson('/api/v1/user/settings', ['locale' => 'en'])
         ->assertOk()
-        ->assertExactJson(['data' => ['locale' => 'en', 'theme' => 'dark']]);
+        ->assertExactJson(['data' => ['locale' => 'en', 'theme' => 'dark', 'preferences' => ['agenda_design' => 'classic']]]);
 
     expect($this->user->fresh())
         ->locale->toBe('en')
@@ -54,7 +54,32 @@ it('rejects unsupported values', function (array $payload, string $field) {
     'unknown locale' => [['locale' => 'de'], 'locale'],
     'unknown theme' => [['theme' => 'blue'], 'theme'],
     'non-string theme' => [['theme' => ['dark']], 'theme'],
+    'unknown agenda design' => [['preferences' => ['agenda_design' => 'fancy']], 'preferences.agenda_design'],
+    'unknown preference' => [['preferences' => ['nonsense' => true]], 'preferences'],
+    'preferences not an object' => [['preferences' => 'new'], 'preferences'],
 ]);
+
+it('saves a preference without touching the others', function () {
+    $this->user->update(['preferences' => ['agenda_design' => 'classic', 'retired_option' => 'x']]);
+
+    $this->patchJson('/api/v1/user/settings', ['preferences' => ['agenda_design' => 'new']])
+        ->assertOk()
+        ->assertJsonPath('data.preferences', ['agenda_design' => 'new'])
+        ->assertJsonPath('data.theme', 'system');
+
+    // Options that no longer exist are dropped on the next save.
+    expect($this->user->fresh()->preferences)->toBe(['agenda_design' => 'new']);
+
+    $this->patchJson('/api/v1/user/settings', ['theme' => 'dark'])
+        ->assertJsonPath('data.preferences.agenda_design', 'new');
+});
+
+it('falls back to the default for a stored value that is no longer valid', function () {
+    $this->user->update(['preferences' => ['agenda_design' => 'retired']]);
+
+    $this->getJson('/api/v1/user/settings')
+        ->assertJsonPath('data.preferences.agenda_design', 'classic');
+});
 
 it('ignores fields that are not settings', function () {
     $this->patchJson('/api/v1/user/settings', ['theme' => 'light', 'email' => 'hijack@example.com', 'activated_at' => now()])
@@ -78,5 +103,5 @@ it('includes the settings in the user profile', function () {
 
     $this->getJson('/api/v1/user')
         ->assertOk()
-        ->assertJsonPath('data.settings', ['locale' => 'nl', 'theme' => 'dark']);
+        ->assertJsonPath('data.settings', ['locale' => 'nl', 'theme' => 'dark', 'preferences' => ['agenda_design' => 'classic']]);
 });
