@@ -400,7 +400,7 @@ it('wipes answers 30 days after the activity, keeping the registration', functio
 it('lets the board set up questions in the admin and export the sign-ups', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $admin = activityUser();
-    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem'] as $permission) {
+    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem', 'ManageAllOrganisations:AgendaItem'] as $permission) {
         $admin->givePermissionTo(Permission::findOrCreate($permission, 'web'));
     }
     $item = makeActivity();
@@ -429,7 +429,7 @@ it('lets the board set up questions in the admin and export the sign-ups', funct
 it('ships standard question templates and loads a copy into an activity', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $admin = activityUser();
-    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem'] as $permission) {
+    foreach (['View:AgendaItem', 'ViewAny:AgendaItem', 'Update:AgendaItem', 'ManageAllOrganisations:AgendaItem'] as $permission) {
         $admin->givePermissionTo(Permission::findOrCreate($permission, 'web'));
     }
     $item = makeActivity();

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Commissions\RelationManagers;
 use App\Models\BoardPosition;
 use App\Models\BoardPositionAssignment;
 use App\Models\User;
+use App\Services\CommissionInviteService;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -19,6 +20,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 /**
  * Who holds this commission's positions, on the commission's own page -
@@ -71,6 +73,7 @@ class BoardPositionAssignmentsRelationManager extends RelationManager
                     ),
             ])
             ->headerActions([
+                $this->inviteAction(),
                 $this->assignAction(),
             ])
             ->recordActions([
@@ -153,6 +156,75 @@ class BoardPositionAssignmentsRelationManager extends RelationManager
                 BoardPositionAssignment::create($data);
 
                 Notification::make()->title('Assigned')->success()->send();
+            });
+    }
+
+    /**
+     * For someone without a Haven account yet - part of an external
+     * committee's board, like café Meteor's. A resident or anyone already
+     * known to Keycloak just gets the position.
+     */
+    protected function inviteAction(): Action
+    {
+        return Action::make('invite')
+            ->label('Invite by email')
+            ->icon('heroicon-m-envelope')
+            ->color('gray')
+            ->visible(fn (): bool => (bool) Auth::user()?->can('create', BoardPositionAssignment::class))
+            ->modalHeading(fn (): string => 'Invite someone to '.$this->getOwnerRecord()->name)
+            ->modalDescription('Someone without an account gets an email to set a password and can then log into the admin with what their position allows. Someone who already has an account (a resident) just gets the position.')
+            ->modalSubmitActionLabel('Invite')
+            ->schema([
+                TextInput::make('email')
+                    ->email()
+                    ->required(),
+                TextInput::make('first_name')
+                    ->required(),
+                TextInput::make('last_name')
+                    ->required(),
+                Select::make('board_position_id')
+                    ->label('Position')
+                    ->options(fn (): array => BoardPosition::query()
+                        ->where('organisation_id', $this->getOwnerRecord()->getKey())
+                        ->orderBy('sort_order')
+                        ->pluck('name', 'id')
+                        ->all())
+                    ->helperText(fn (): ?string => $this->getOwnerRecord()->boardPositions()->exists()
+                        ? null
+                        : 'There are no positions yet - add them under Board positions first.')
+                    ->required(),
+            ])
+            ->action(function (array $data): void {
+                $position = BoardPosition::query()
+                    ->whereKey($data['board_position_id'])
+                    ->where('organisation_id', $this->getOwnerRecord()->getKey())
+                    ->firstOrFail();
+
+                try {
+                    $result = app(CommissionInviteService::class)->invite($position, $data['email'], $data['first_name'], $data['last_name']);
+                } catch (Throwable $e) {
+                    report($e);
+
+                    Notification::make()
+                        ->title('Inviting failed')
+                        ->body('Keycloak could not create the account or send the email. Nothing was changed; check the logs and try again.')
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                $name = $result['user']->name;
+
+                Notification::make()
+                    ->title(match (true) {
+                        ! $result['assigned'] => "{$name} already holds this position",
+                        $result['invited'] => "Invitation sent to {$name}",
+                        default => "{$name} already had an account and now holds the position",
+                    })
+                    ->body($result['invited'] ? 'The link in the email is valid for three days.' : null)
+                    ->{$result['assigned'] ? 'success' : 'warning'}()
+                    ->send();
             });
     }
 

@@ -33,7 +33,9 @@ class UpcomingActivities extends TableWidget
     {
         return $table
             ->query(
-                AgendaItem::query()
+                // Through the resource: a planner limited to their own
+                // organisations (café Meteor) sees only theirs here too.
+                AgendaItemResource::getEloquentQuery()
                     ->where('end_date', '>=', now())
                     ->withCount([
                         'registrations as registered_count' => fn ($query) => $query->where('status', RegistrationStatus::REGISTERED),

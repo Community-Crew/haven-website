@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Filament\Pages\Dashboard as AdminDashboard;
+use App\Filament\Resources\AgendaItems\AgendaItemResource;
 use App\Filament\Widgets\Compact\KeyFigures;
 use App\Filament\Widgets\Compact\NeedsAttention;
 use App\Filament\Widgets\Compact\RecentActivity;
@@ -182,6 +183,11 @@ return [
                 'create',
                 'update',
                 'delete',
+            ],
+            // Without it a planner only reaches their own organisations'
+            // activities (an external committee like café Meteor).
+            AgendaItemResource::class => [
+                'manageAllOrganisations',
             ],
         ],
         'exclude' => [
