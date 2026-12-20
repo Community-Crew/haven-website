@@ -3,6 +3,9 @@
 use App\Models\BoardPosition;
 use App\Models\BoardPositionSignature;
 use App\Models\User;
+use Illuminate\Contracts\Queue\Job;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -89,6 +92,43 @@ it('does not gate a role tied to a position that does not require an NDA', funct
     $this->position->update(['requires_nda' => false]);
 
     $this->user->assignRole($this->gatedRole);
+
+    expect($this->user->can($this->permission->name))->toBeTrue();
+});
+
+it('works out the NDA state once, not on every permission check', function () {
+    $this->user->assignRole($this->gatedRole);
+    $permissions = collect(range(1, 30))->map(function (int $i) {
+        $permission = Permission::create(['name' => "many-{$i}-".uniqid()]);
+        $this->gatedRole->givePermissionTo($permission);
+        $this->openRole->givePermissionTo($permission);
+
+        return $permission->name;
+    });
+    $this->user->can($permissions->first());
+
+    DB::enableQueryLog();
+    $permissions->each(fn (string $name) => $this->user->can($name));
+
+    // An admin page makes hundreds of checks: per check per role this was
+    // thousands of queries and seconds per page.
+    expect(DB::getQueryLog())->toHaveCount(0);
+});
+
+it('forgets the NDA state before each queued job', function () {
+    $this->user->assignRole($this->gatedRole);
+    expect($this->user->can($this->permission->name))->toBeFalse();
+
+    // Signed elsewhere (another process): no model event here.
+    DB::table('board_position_signatures')->insert([
+        'user_id' => $this->user->id,
+        'board_position_id' => $this->position->id,
+        'signed_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    event(new JobProcessing('database', Mockery::mock(Job::class)->shouldIgnoreMissing()));
 
     expect($this->user->can($this->permission->name))->toBeTrue();
 });

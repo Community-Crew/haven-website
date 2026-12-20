@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Observers\RoleObserver;
 use App\Policies\ActivityPolicy;
 use App\Providers\auth\KeycloakProvider;
@@ -9,6 +10,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
@@ -27,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // A long-running worker mustn't act on NDA state it worked out for
+        // an earlier job - see User::forgetNdaState().
+        Queue::before(fn () => User::forgetNdaState());
+
         Event::listen(function (SocialiteWasCalled $event) {
             $event->extendSocialite('keycloak', KeycloakProvider::class);
         });
