@@ -14,6 +14,8 @@ use Throwable;
 
 class KeycloakAdminController extends Controller
 {
+    private const RETRIED_SESSION_KEY = 'keycloak_login_retried';
+
     public function redirect()
     {
         return Socialite::driver('keycloak')->redirect();
@@ -29,8 +31,22 @@ class KeycloakAdminController extends Controller
                 ->withProperties(['ip' => request()->ip()])
                 ->log('Keycloak authentication failed');
 
-            return redirect()->route('filament.admin.auth.login')->with('error', 'Keycloak authentication failed.');
+            // There's no Filament login page (filament.admin.auth.login
+            // doesn't exist): the panel logs in through Keycloak only. Most
+            // failures are a stale state - the back button, an old tab, a
+            // login link opened twice - and starting over fixes them. Only
+            // once, though: a second failure in a row would otherwise
+            // bounce between here and Keycloak forever.
+            if (session()->pull(self::RETRIED_SESSION_KEY)) {
+                abort(401, 'Logging in with Keycloak failed. Close this tab and try again.');
+            }
+
+            session()->put(self::RETRIED_SESSION_KEY, true);
+
+            return redirect()->route('filament.admin.oauth.keycloak.redirect');
         }
+
+        session()->forget(self::RETRIED_SESSION_KEY);
 
         $user = User::firstOrCreate(
             ['keycloak_id' => $keycloakUser->getId()],
