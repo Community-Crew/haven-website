@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\ReservationChecks;
 
-use App\Enums\CheckVerificationStatus;
 use App\Filament\Resources\ReservationChecks\Pages\ListReservationChecks;
 use App\Filament\Resources\ReservationChecks\Pages\ReviewReservationChecks;
 use App\Filament\Resources\ReservationChecks\Pages\ViewReservationCheck;
@@ -37,7 +36,7 @@ class ReservationCheckResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $pending = ReservationCheck::query()->where('verification_status', CheckVerificationStatus::PENDING)->count();
+        $pending = ReservationCheck::pendingCount();
 
         return $pending > 0 ? (string) $pending : null;
     }

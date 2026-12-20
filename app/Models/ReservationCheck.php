@@ -88,4 +88,13 @@ class ReservationCheck extends Model
 
         return $attributes;
     }
+
+    /**
+     * Checks still to verify. Shown in the admin navigation and on the
+     * dashboard: counted once per request.
+     */
+    public static function pendingCount(): int
+    {
+        return once(fn (): int => static::query()->where('verification_status', CheckVerificationStatus::PENDING)->count());
+    }
 }

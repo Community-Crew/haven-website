@@ -74,6 +74,15 @@ class Membership extends Model
         return $query->where('status', MembershipStatus::PENDING)->whereNotNull('documents_accepted_at');
     }
 
+    /**
+     * How many applications wait on the board. The admin navigation, the
+     * users tabs and the dashboard all show it: counted once per request.
+     */
+    public static function readyForReviewCount(): int
+    {
+        return once(fn (): int => static::readyForReview()->count());
+    }
+
     public function canBeActivated(): bool
     {
         return $this->identity_verified_at !== null
