@@ -180,8 +180,10 @@ class AgendaItemForm
             Select::make('agenda_id')
                 ->label('Agenda')
                 ->helperText('The category residents filter on in the app.')
-                ->relationship('agenda', 'name')
+                ->relationship('agenda', 'name', fn (Builder $query, ?AgendaItem $record) => self::agendaQuery($query, $record?->agenda_id))
                 ->default(fn (): ?int => count($options = self::organisationOptions()) === 1 ? self::usualAgendaFor(array_key_first($options)) : null)
+                // Guards a tampered request (or ?agenda= in the create URL).
+                ->in(fn (?AgendaItem $record): array => self::agendaQuery(Agenda::query(), $record?->agenda_id)->pluck('id')->all())
                 ->searchable()
                 ->preload()
                 ->createOptionForm(fn (): ?array => Auth::user()?->can('create', Agenda::class) ? [
@@ -360,14 +362,34 @@ class AgendaItemForm
     }
 
     /**
-     * The agenda this organisation put its latest activity in.
+     * The organisation's own agenda, or else the agenda it put its latest
+     * activity in - if the planner may use that one.
      */
     public static function usualAgendaFor(int $organisationId): ?int
     {
-        return AgendaItem::withTrashed()
+        $own = Agenda::query()->where('organisation_id', $organisationId)->orderBy('id')->value('id');
+
+        if ($own !== null) {
+            return $own;
+        }
+
+        $last = AgendaItem::withTrashed()
             ->where('organisation_id', $organisationId)
             ->latest('id')
             ->value('agenda_id');
+
+        return $last !== null && self::agendaQuery(Agenda::query())->whereKey($last)->exists() ? $last : null;
+    }
+
+    /**
+     * Every agenda for a full planner; otherwise only those of the
+     * planner's own organisations (Agenda::scopeUsableBy).
+     */
+    protected static function agendaQuery(Builder $query, ?int $current = null): Builder
+    {
+        $user = Auth::user();
+
+        return $user instanceof User ? $query->usableBy($user, $current) : $query->whereRaw('1 = 0');
     }
 
     /**
