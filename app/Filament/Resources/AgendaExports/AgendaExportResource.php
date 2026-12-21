@@ -83,6 +83,10 @@ class AgendaExportResource extends Resource
                 ->placeholder('crew@havencommunity.nl')
                 ->nestedRecursiveRules(['email:rfc'])
                 ->columnSpanFull(),
+            Toggle::make('include_announcements')
+                ->label('Include announcements')
+                ->helperText('The board\'s announcements running that week or month, at the top. Off for, say, a Meteor-only poster.')
+                ->default(true),
             Toggle::make('is_active')
                 ->label('Make automatically')
                 ->default(true),

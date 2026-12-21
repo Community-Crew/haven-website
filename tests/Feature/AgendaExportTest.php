@@ -64,7 +64,7 @@ it('makes the poster, the image and the WhatsApp text with only the chosen activ
 
     expect($run->item_count)->toBe(2)
         ->and($run->text)->toContain('*Haven agenda · Week 2 · 11 januari – 17 januari*')
-        ->and($run->text)->toContain("*Dinsdag 12 januari*\n• 20:00–22:00 Quiz night 🧠 (Meteor)")
+        ->and($run->text)->toContain("*Dinsdag*\n• 20:00–22:00 Quiz night 🧠 (Meteor)")
         ->and($run->text)->toContain('Board games (Crew)')
         ->and($run->text)->not->toContain('Boiler check')
         ->and($run->text)->not->toContain('Last week');
@@ -86,9 +86,19 @@ it('can be limited to agendas and organisations', function () {
     $run = app(AgendaExportService::class)->generate($export, Carbon::parse('2027-01-11'));
 
     expect($run->item_count)->toBe(2)
-        ->and($run->text)->toContain('*Tuesday 12 January*')
+        ->and($run->text)->toContain('*Tuesday*')
         ->and($run->text)->toContain('Boiler check')
         ->and($run->text)->not->toContain('Board games');
+});
+
+it('dates the days in a month, where the weekday alone is not enough', function () {
+    exportItem('Quiz night', '2027-02-09 20:00', $this->public, $this->meteor);
+    $export = AgendaExport::create(['name' => 'Haven month', 'period' => AgendaExport::MONTH, 'locale' => 'nl']);
+
+    $run = app(AgendaExportService::class)->generate($export, Carbon::parse('2027-02-01'));
+
+    expect($run->text)->toContain('*Haven agenda · februari 2027*')
+        ->and($run->text)->toContain('*Dinsdag 9 februari*');
 });
 
 it('replaces the files when made again', function () {

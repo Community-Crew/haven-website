@@ -12,6 +12,7 @@ use App\Filament\Resources\ActivityLogs\ActivityLogResource;
 use App\Filament\Resources\AgendaExports\AgendaExportResource;
 use App\Filament\Resources\AgendaItems\AgendaItemResource;
 use App\Filament\Resources\Agendas\AgendaResource;
+use App\Filament\Resources\Announcements\AnnouncementResource;
 use App\Filament\Resources\BoardPositionAssignments\BoardPositionAssignmentResource;
 use App\Filament\Resources\BoardPositions\BoardPositionResource;
 use App\Filament\Resources\BoardPositionSignatures\BoardPositionSignatureResource;
@@ -87,6 +88,7 @@ final class Workspaces
                 self::tab('Activities', fn () => AgendaItemResource::getUrl('list'), fn () => AgendaItemResource::canViewAny(), ['resources.agenda-items.*']),
                 self::tab('Agendas', fn () => AgendaResource::getUrl('index'), fn () => AgendaResource::canViewAny(), ['resources.agendas.*']),
                 self::tab('Question templates', fn () => QuestionTemplateResource::getUrl('index'), fn () => QuestionTemplateResource::canViewAny(), ['resources.question-templates.*']),
+                self::tab('Announcements', fn () => AnnouncementResource::getUrl('index'), fn () => AnnouncementResource::canViewAny(), ['resources.announcements.*']),
                 self::tab('Exports', fn () => AgendaExportResource::getUrl('index'), fn () => AgendaExportResource::canViewAny(), ['resources.agenda-exports.*']),
             ]),
 
