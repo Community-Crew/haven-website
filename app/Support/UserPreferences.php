@@ -18,7 +18,7 @@ final class UserPreferences
      */
     public const DEFINITIONS = [
         // The agenda screen: the original list, or the new design.
-        'agenda_design' => ['default' => 'classic', 'values' => ['classic', 'new']],
+        'agenda_design' => ['default' => 'new', 'values' => ['classic', 'new']],
     ];
 
     /**
