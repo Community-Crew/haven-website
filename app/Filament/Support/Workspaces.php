@@ -9,6 +9,7 @@ use App\Filament\Pages\ImportVestideMutaties;
 use App\Filament\Pages\PrivacyPolicy;
 use App\Filament\Pages\ReservationHeatmap;
 use App\Filament\Resources\ActivityLogs\ActivityLogResource;
+use App\Filament\Resources\AgendaExports\AgendaExportResource;
 use App\Filament\Resources\AgendaItems\AgendaItemResource;
 use App\Filament\Resources\Agendas\AgendaResource;
 use App\Filament\Resources\BoardPositionAssignments\BoardPositionAssignmentResource;
@@ -86,6 +87,7 @@ final class Workspaces
                 self::tab('Activities', fn () => AgendaItemResource::getUrl('list'), fn () => AgendaItemResource::canViewAny(), ['resources.agenda-items.*']),
                 self::tab('Agendas', fn () => AgendaResource::getUrl('index'), fn () => AgendaResource::canViewAny(), ['resources.agendas.*']),
                 self::tab('Question templates', fn () => QuestionTemplateResource::getUrl('index'), fn () => QuestionTemplateResource::canViewAny(), ['resources.question-templates.*']),
+                self::tab('Exports', fn () => AgendaExportResource::getUrl('index'), fn () => AgendaExportResource::canViewAny(), ['resources.agenda-exports.*']),
             ]),
 
             self::workspace('board', 'Board', 'heroicon-o-briefcase', [

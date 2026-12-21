@@ -3,6 +3,8 @@
 use App\Console\Commands\AutoRejectMissedCheckouts;
 use App\Enums\CheckVerificationStatus;
 use App\Enums\SubletEndReason;
+use App\Models\AgendaExport;
+use App\Models\AgendaExportRun;
 use App\Models\Media;
 use App\Models\Membership;
 use App\Models\MemberType;
@@ -112,6 +114,15 @@ function seedHistory(): void
         ]);
     }
 
+    // An agenda export that has run for a year, its next week already made
+    // (as it would be once it has run): generate-agenda-exports only ever
+    // makes the next period, once, never a backlog of past ones.
+    $export = AgendaExport::create(['name' => 'Haven week', 'period' => AgendaExport::WEEK, 'recipients' => ['crew@example.com']]);
+    foreach (range(0, 52) as $weeksAgo) {
+        AgendaExportRun::create(['agenda_export_id' => $export->id, 'period_start' => now()->startOfWeek()->subWeeks($weeksAgo), 'period_end' => now()->endOfWeek()->subWeeks($weeksAgo), 'mailed_at' => now()->subWeeks($weeksAgo)]);
+    }
+    [$next, $nextEnd] = $export->nextPeriod();
+    AgendaExportRun::create(['agenda_export_id' => $export->id, 'period_start' => $next, 'period_end' => $nextEnd, 'mailed_at' => now()->subDays(2)]);
     // Long-unlinked media, the kind cleanup-unused-media acts on.
     $orphan = Media::create(['disk' => 'hetzner', 'path' => 'media/old/orphan.webp', 'collection' => 'old']);
     Storage::disk('hetzner')->put($orphan->path, 'bytes');

@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\Activity\MyActivityRegistrationsController;
 use App\Http\Controllers\Api\Agenda\AgendaIndexController;
 use App\Http\Controllers\Api\Agenda\AgendaShowController;
 use App\Http\Controllers\Api\Board\BoardIndexController;
+use App\Http\Controllers\Api\Calendar\CalendarFeedController;
+use App\Http\Controllers\Api\Calendar\UserCalendarFeedController;
 use App\Http\Controllers\Api\Faq\FaqIndexController;
 use App\Http\Controllers\Api\Health\HealthShowController;
 use App\Http\Controllers\Api\Media\MediaShowController;
@@ -78,6 +80,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     // Privacy Policy
     Route::get('/privacy-policy', PrivacyPolicyShowController::class)->name('privacy-policy.show');
+
+    // Someone's personal calendar link, fetched by calendar apps: the
+    // secret in the URL is the only key (see CalendarFeedService).
+    Route::get('/calendar/{token}.ics', CalendarFeedController::class)->name('calendar.feed')
+        ->where('token', '[A-Za-z0-9]{40}')
+        ->middleware('throttle:60,1');
 });
 
 Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])->group(function () {
@@ -125,6 +133,10 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
     // members who moved out or to everyone; who may sign up is checked per
     // activity.
     Route::middleware([EnsureUserAcceptedPrivacyPolicy::class])->group(function () {
+        Route::get('/user/calendar-feed', [UserCalendarFeedController::class, 'show'])->name('user.calendar-feed.show')
+            ->middleware('throttle:reservation-reads');
+        Route::post('/user/calendar-feed/reset', [UserCalendarFeedController::class, 'reset'])->name('user.calendar-feed.reset')
+            ->middleware('throttle:reservation-writes');
         Route::get('/activities/me', MyActivityRegistrationsController::class)->name('activities.me')
             ->middleware('throttle:reservation-reads');
         Route::get('/agenda-items/{agendaItem:id}/registration', [ActivityRegistrationController::class, 'show'])->name('activities.registration.show')
