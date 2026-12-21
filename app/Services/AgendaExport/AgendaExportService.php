@@ -40,7 +40,8 @@ class AgendaExportService
             $run->setRelation('export', $export);
 
             $title = $this->periodLabel($export, $start, $end);
-            $days = $this->days($items, $start, $end);
+            // A week's title already says which week: "Maandag" is enough.
+            $days = $this->days($items, $start, $end, weekdayOnly: $export->period === AgendaExport::WEEK);
             $stem = 'agenda-'.$export->period.'-'.$start->format('Y-m-d');
             $directory = "agenda-exports/{$export->id}";
 
@@ -100,17 +101,18 @@ class AgendaExportService
 
     /**
      * The items per day, every day an item is on (an item running past
-     * midnight shows on its start day only).
+     * midnight shows on its start day only). $weekdayOnly labels the days
+     * "Maandag" rather than "Maandag 28 december".
      *
      * @param  Collection<int, AgendaItem>  $items
      * @return list<array{label: string, items: list<array{time: string, title: string, where: ?string}>}>
      */
-    public function days(Collection $items, Carbon $start, Carbon $end): array
+    public function days(Collection $items, Carbon $start, Carbon $end, bool $weekdayOnly = false): array
     {
         return $items
             ->groupBy(fn (AgendaItem $item) => Carbon::parse($item->start_date)->max($start)->toDateString())
             ->map(fn (Collection $day, string $date) => [
-                'label' => ucfirst(Carbon::parse($date)->translatedFormat('l j F')),
+                'label' => ucfirst(Carbon::parse($date)->translatedFormat($weekdayOnly ? 'l' : 'l j F')),
                 'items' => $day->map(fn (AgendaItem $item) => [
                     'time' => Carbon::parse($item->start_date)->format('H:i').'–'.Carbon::parse($item->end_date)->format('H:i'),
                     'title' => trim($item->title),
