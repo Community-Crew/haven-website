@@ -27,7 +27,13 @@ class AgendaExport extends Model
         'agenda_ids',
         'organisation_ids',
         'recipients',
+        'include_announcements',
         'is_active',
+    ];
+
+    // The column defaults, also on a model made before it's read back.
+    protected $attributes = [
+        'include_announcements' => true,
     ];
 
     protected $casts = [
@@ -35,6 +41,7 @@ class AgendaExport extends Model
         'organisation_ids' => 'array',
         'recipients' => 'array',
         'is_active' => 'boolean',
+        'include_announcements' => 'boolean',
     ];
 
     protected static function booted(): void

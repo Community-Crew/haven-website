@@ -6,11 +6,13 @@ use App\Mail\AgendaExportMail;
 use App\Models\AgendaExport;
 use App\Models\AgendaExportRun;
 use App\Models\AgendaItem;
+use App\Models\Announcement;
 use App\Services\QrImageBuilder;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
@@ -40,28 +42,32 @@ class AgendaExportService
             $run->setRelation('export', $export);
 
             $title = $this->periodLabel($export, $start, $end);
+            $announcements = $this->announcements($export, $start, $end);
             // A week's title already says which week: "Maandag" is enough.
             $days = $this->days($items, $start, $end, weekdayOnly: $export->period === AgendaExport::WEEK);
             $stem = 'agenda-'.$export->period.'-'.$start->format('Y-m-d');
             $directory = "agenda-exports/{$export->id}";
 
+            // dompdf caches a registered font's metrics here and won't make the folder.
+            File::ensureDirectoryExists(storage_path('fonts'));
             $pdf = Pdf::loadView('pdf.agenda-export', [
                 'title' => $title,
                 'days' => $days,
+                'announcements' => $announcements,
                 'qr' => $this->qr->dataUri($this->agendaUrl(), 300),
                 'url' => $this->agendaUrl(),
             ])->setPaper('a4')->setOption('isFontSubsettingEnabled', true)->output();
 
             $disk = Storage::disk(AgendaExportRun::DISK);
             $disk->put("{$directory}/{$stem}.pdf", $pdf);
-            $disk->put("{$directory}/{$stem}.png", $this->image->render($title, $days));
+            $disk->put("{$directory}/{$stem}.png", $this->image->render($title, $days, $announcements));
 
             $run->fill([
                 'period_end' => $end->toDateString(),
                 'item_count' => $items->count(),
                 'pdf_path' => "{$directory}/{$stem}.pdf",
                 'image_path' => "{$directory}/{$stem}.png",
-                'text' => $this->text($title, $days),
+                'text' => $this->text($title, $days, $announcements),
             ])->save();
 
             return $run;
@@ -124,13 +130,44 @@ class AgendaExportService
     }
 
     /**
-     * WhatsApp formatting: *bold*, one line per activity.
+     * The board's announcements running in the period, in the export's
+     * language, unless the export leaves them out.
+     *
+     * @return list<array{title: string, body: ?string}>
+     */
+    public function announcements(AgendaExport $export, Carbon $start, Carbon $end): array
+    {
+        if (! $export->include_announcements) {
+            return [];
+        }
+
+        return Announcement::query()
+            ->where('in_exports', true)
+            ->overlapping($start, $end)
+            ->get()
+            ->map(fn (Announcement $announcement) => $announcement->textFor($export->locale ?: 'nl'))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * WhatsApp formatting: *bold*, one line per activity, announcements
+     * first.
      *
      * @param  list<array{label: string, items: list<array{time: string, title: string, where: ?string}>}>  $days
+     * @param  list<array{title: string, body: ?string}>  $announcements
      */
-    public function text(string $title, array $days): string
+    public function text(string $title, array $days, array $announcements = []): string
     {
         $lines = ['*'.__('agenda_export.title').' · '.$title.'*', ''];
+
+        foreach ($announcements as $announcement) {
+            $lines[] = '📣 *'.$announcement['title'].'*';
+            if (filled($announcement['body'])) {
+                $lines[] = $announcement['body'];
+            }
+            $lines[] = '';
+        }
 
         if ($days === []) {
             $lines[] = __('agenda_export.nothing');

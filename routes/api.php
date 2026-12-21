@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Activity\CheckInActivitiesController;
 use App\Http\Controllers\Api\Activity\MyActivityRegistrationsController;
 use App\Http\Controllers\Api\Agenda\AgendaIndexController;
 use App\Http\Controllers\Api\Agenda\AgendaShowController;
+use App\Http\Controllers\Api\Announcement\AnnouncementIndexController;
 use App\Http\Controllers\Api\Board\BoardIndexController;
 use App\Http\Controllers\Api\Calendar\CalendarFeedController;
 use App\Http\Controllers\Api\Calendar\UserCalendarFeedController;
@@ -133,6 +134,8 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
     // members who moved out or to everyone; who may sign up is checked per
     // activity.
     Route::middleware([EnsureUserAcceptedPrivacyPolicy::class])->group(function () {
+        Route::get('/announcements', AnnouncementIndexController::class)->name('announcements.index')
+            ->middleware('throttle:reservation-reads');
         Route::get('/user/calendar-feed', [UserCalendarFeedController::class, 'show'])->name('user.calendar-feed.show')
             ->middleware('throttle:reservation-reads');
         Route::post('/user/calendar-feed/reset', [UserCalendarFeedController::class, 'reset'])->name('user.calendar-feed.reset')

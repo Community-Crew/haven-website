@@ -22,12 +22,13 @@ final class PosterLayout
 
     /**
      * @param  list<array{label: string, items: list<array{time: string, title: string, where: ?string}>}>  $days
+     * @param  float  $reserved  millimetres above the activities taken by announcements
      * @return array{compact: bool, columns: list<list<array<string, mixed>>>}
      */
-    public static function for(array $days): array
+    public static function for(array $days, float $reserved = 0.0): array
     {
         foreach ([[false, 1], [false, 2], [true, 1], [true, 2]] as [$compact, $columnCount]) {
-            $columns = self::split($days, $compact, $columnCount);
+            $columns = self::split($days, $compact, $columnCount, self::COLUMN_HEIGHT - $reserved);
 
             if ($columns !== null) {
                 return ['compact' => $compact, 'columns' => $columns];
@@ -38,12 +39,12 @@ final class PosterLayout
     }
 
     /**
-     * The days over $columnCount columns of at most COLUMN_HEIGHT each, a
+     * The days over $columnCount columns of at most $columnHeight each, a
      * day never split; null when they don't fit.
      *
      * @return list<list<array<string, mixed>>>|null
      */
-    private static function split(array $days, bool $compact, int $columnCount): ?array
+    private static function split(array $days, bool $compact, int $columnCount, float $columnHeight): ?array
     {
         $columns = [[]];
         $height = 0.0;
@@ -51,7 +52,7 @@ final class PosterLayout
         foreach ($days as $day) {
             $dayHeight = self::dayHeight($day, $compact, $columnCount);
 
-            if ($height > 0 && $height + $dayHeight > self::COLUMN_HEIGHT) {
+            if ($height > 0 && $height + $dayHeight > $columnHeight) {
                 if (count($columns) >= $columnCount) {
                     return null;
                 }
@@ -59,7 +60,7 @@ final class PosterLayout
                 $height = 0.0;
             }
 
-            if ($dayHeight > self::COLUMN_HEIGHT) {
+            if ($dayHeight > $columnHeight) {
                 return null;
             }
 
