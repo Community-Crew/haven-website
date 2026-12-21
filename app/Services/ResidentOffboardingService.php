@@ -311,6 +311,8 @@ class ResidentOffboardingService
             'postal_address' => null,
             'access_tag_hash' => null,
             'pass_secret' => null,
+            'calendar_token' => null,
+            'calendar_token_hash' => null,
             'unit_id' => null,
             'previous_unit_id' => null,
             'activated_at' => null,

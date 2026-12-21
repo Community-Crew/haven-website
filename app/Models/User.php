@@ -82,6 +82,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         'birth_date' => 'encrypted',
         'phone_verified_at' => 'datetime',
         'pass_secret' => 'encrypted',
+        'calendar_token' => 'encrypted',
         'google_wallet_issued_at' => 'datetime',
         'activated_at' => 'datetime',
         'privacy_policy_accepted_at' => 'datetime',
@@ -98,6 +99,8 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
     protected $hidden = [
         'remember_token',
         'pass_secret',
+        'calendar_token',
+        'calendar_token_hash',
         'phone',
         'phone_hash',
         'birth_date',
@@ -584,6 +587,6 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
      */
     protected function auditExcept(): array
     {
-        return ['updated_at', 'remember_token', 'keycloak_token', 'keycloak_refresh_token', 'pass_secret', 'phone', 'phone_hash', 'birth_date', 'access_tag_hash', 'postal_address', 'admin_ui'];
+        return ['updated_at', 'remember_token', 'keycloak_token', 'keycloak_refresh_token', 'pass_secret', 'calendar_token', 'calendar_token_hash', 'phone', 'phone_hash', 'birth_date', 'access_tag_hash', 'postal_address', 'admin_ui'];
     }
 }

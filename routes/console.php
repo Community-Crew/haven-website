@@ -26,6 +26,11 @@ Schedule::command('app:end-expired-sublets')->daily();
 // day, so a miss doesn't sit unresolved for hours before an admin notices.
 Schedule::command('app:auto-reject-missed-checkouts')->everyFifteenMinutes();
 
+// Agenda exports, made ahead so there's time to print and post them:
+// Sunday morning for the coming week, the 25th for the next month.
+Schedule::command('app:generate-agenda-exports week')->weeklyOn(0, '09:00');
+Schedule::command('app:generate-agenda-exports month')->monthlyOn(25, '09:00');
+
 // There's no persistent queue worker process in production (QUEUE_CONNECTION
 // is 'database', nothing consumes it otherwise) - this piggybacks on
 // Laravel's scheduler (already cron'd, per the task above) to drain
