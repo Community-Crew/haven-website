@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Announcement\AnnouncementIndexController;
 use App\Http\Controllers\Api\Board\BoardIndexController;
 use App\Http\Controllers\Api\Calendar\CalendarFeedController;
 use App\Http\Controllers\Api\Calendar\UserCalendarFeedController;
+use App\Http\Controllers\Api\Discord\DiscordCallbackController;
 use App\Http\Controllers\Api\Faq\FaqIndexController;
 use App\Http\Controllers\Api\Health\HealthShowController;
 use App\Http\Controllers\Api\Media\MediaShowController;
@@ -37,6 +38,8 @@ use App\Http\Controllers\Api\Sublet\SubletEndController;
 use App\Http\Controllers\Api\Sublet\SubletStoreController;
 use App\Http\Controllers\Api\User\AccountDeleteController;
 use App\Http\Controllers\Api\User\ActivateAccountController;
+use App\Http\Controllers\Api\User\DiscordLinkStartController;
+use App\Http\Controllers\Api\User\DiscordUnlinkController;
 use App\Http\Controllers\Api\User\MembershipApplicationController;
 use App\Http\Controllers\Api\User\MembershipDocumentsController;
 use App\Http\Controllers\Api\User\PhoneVerificationStartController;
@@ -60,6 +63,11 @@ Route::get('/health', HealthShowController::class)->name('api.health');
 
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('api.webhooks.whatsapp.verify');
 Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->name('api.webhooks.whatsapp.receive');
+
+// Discord's OAuth redirect: registered as-is in the Discord developer
+// portal, so keep the path stable.
+Route::get('/discord/callback', DiscordCallbackController::class)->name('api.discord.callback')
+    ->middleware('throttle:30,1');
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     // Rooms
@@ -113,6 +121,11 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
         Route::patch('/user/contact-details', UserContactDetailsUpdateController::class)->name('user.contact-details.update')
             ->middleware('throttle:reservation-writes');
         Route::post('/user/phone-verification', PhoneVerificationStartController::class)->name('user.phone-verification.start')
+            ->middleware('throttle:reservation-writes');
+        // Members who moved out keep Discord too, hence this group.
+        Route::post('/user/discord', DiscordLinkStartController::class)->name('user.discord.link')
+            ->middleware('throttle:reservation-writes');
+        Route::delete('/user/discord', DiscordUnlinkController::class)->name('user.discord.unlink')
             ->middleware('throttle:reservation-writes');
         Route::get('/membership-documents', MembershipDocumentsController::class)->name('membership-documents.index')
             ->middleware('throttle:reservation-reads');

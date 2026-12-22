@@ -69,6 +69,9 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         'anonymized_at',
         'phone',
         'phone_verified_at',
+        'discord_id',
+        'discord_username',
+        'discord_linked_at',
         'birth_date',
         'access_tag_hash',
         'postal_address',
@@ -81,6 +84,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
         // Y-m-d string: there's no encrypted date cast.
         'birth_date' => 'encrypted',
         'phone_verified_at' => 'datetime',
+        'discord_linked_at' => 'datetime',
         'pass_secret' => 'encrypted',
         'calendar_token' => 'encrypted',
         'google_wallet_issued_at' => 'datetime',

@@ -69,6 +69,11 @@ class UsersTable
                     ->label('Phone number')
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('discord_username')
+                    ->label('Discord')
+                    ->placeholder('-')
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 IconColumn::make('has_access_tag')
                     ->label('Tag')
                     ->state(fn (User $record): bool => $record->access_tag_hash !== null)
