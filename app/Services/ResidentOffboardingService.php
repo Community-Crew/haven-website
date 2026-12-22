@@ -237,6 +237,10 @@ class ResidentOffboardingService
             $this->keycloak->deleteUser($user->keycloak_id);
         }
 
+        // Best-effort: the hourly sync has normally taken their roles
+        // already, but once discord_id is wiped it can't anymore.
+        app(DiscordService::class)->removeRoles($user->discord_id);
+
         // Every model here is Auditable - logging stays off throughout, or
         // the anonymizing update itself would write the old name/email
         // straight back into activity_log.
@@ -307,6 +311,9 @@ class ResidentOffboardingService
             'keycloak_refresh_token' => null,
             'remember_token' => null,
             'phone' => null,
+            'discord_id' => null,
+            'discord_username' => null,
+            'discord_linked_at' => null,
             'birth_date' => null,
             'postal_address' => null,
             'access_tag_hash' => null,

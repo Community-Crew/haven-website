@@ -18,6 +18,10 @@ Schedule::command('app:anonymize-former-residents')->daily();
 // after the activity.
 Schedule::command('app:purge-activity-answers')->daily();
 
+// Discord roles follow resident/member status (DiscordService). Hourly is
+// soon enough after a move-out or a membership ending.
+Schedule::command('app:sync-discord-roles')->hourly()->withoutOverlapping();
+
 // A sublet's ends_on is its last day; it ends the night after.
 Schedule::command('app:end-expired-sublets')->daily();
 

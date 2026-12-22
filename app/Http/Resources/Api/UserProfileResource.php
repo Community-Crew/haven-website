@@ -4,6 +4,7 @@ namespace App\Http\Resources\Api;
 
 use App\Models\AppSetting;
 use App\Services\ActivityRegistrationService;
+use App\Services\DiscordService;
 use App\Services\MemberCardService;
 use App\Services\PhoneVerificationService;
 use Illuminate\Http\Request;
@@ -56,6 +57,21 @@ class UserProfileResource extends JsonResource
              * Whether verifying over WhatsApp is possible at all.
              */
             'phone_verification_available' => app(PhoneVerificationService::class)->enabled(),
+            /**
+             * Access to Haven's Discord server. `available`: linking is set
+             * up at all; `eligible`: they're a resident or member, so
+             * POST /user/discord works; `linked`/`username`: the Discord
+             * account they linked.
+             */
+            'discord' => [
+                'available' => ($discord = app(DiscordService::class))->enabled(),
+                'eligible' => $discord->eligible($this->resource),
+                'linked' => $this->discord_id !== null,
+                /**
+                 * @example janklaas
+                 */
+                'username' => $this->discord_username,
+            ],
             /**
              * The user's own birth date.
              *

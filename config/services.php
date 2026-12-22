@@ -37,4 +37,21 @@ return [
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
         'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v23.0'),
     ],
+
+    /*
+     * Discord: residents and members link their account in the app (OAuth),
+     * and the Haven bot adds them to the server with the role(s) they
+     * qualify for; app:sync-discord-roles keeps them up to date. Off until
+     * the client, bot token and server id are set. See DiscordService.
+     */
+    'discord' => [
+        'client_id' => env('DISCORD_CLIENT_ID'),
+        'client_secret' => env('DISCORD_CLIENT_SECRET'),
+        'bot_token' => env('DISCORD_BOT_TOKEN'),
+        'guild_id' => env('DISCORD_GUILD_ID'),
+        // Role ids (Developer Mode → right-click the role → Copy Role ID).
+        // The bot's own role must sit above these in the role list.
+        'resident_role_id' => env('DISCORD_RESIDENT_ROLE_ID'),
+        'member_role_id' => env('DISCORD_MEMBER_ROLE_ID'),
+    ],
 ];
