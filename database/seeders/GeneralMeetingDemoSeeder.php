@@ -147,7 +147,7 @@ class GeneralMeetingDemoSeeder extends Seeder
             ['Chloé Visser', $users['chloe']->id, 'Left earlier: comes back in'],
             ['Daan Mulder', $users['daan']->id, 'In, one vote'],
             ['Eva Smit', $users['eva']->id, 'Gave a proxy: if she comes, Bram\'s proxy for her stops counting'],
-            ['Gijs Peters', $users['gijs']->id, 'Voted by mail: warning, his mailed vote stops counting'],
+            ['Gijs Peters', $users['gijs']->id, 'Voted by mail: warning, his mailed votes stand'],
             ['Hanna de Vries', $users['hanna']->id, 'In, no voting rights'],
             ['Ivo Meijer', $users['ivo']->id, 'Suspended, in for his appeal, no vote'],
             ['Jelle Bos', $users['jelle']->id, 'Suspended: no access'],

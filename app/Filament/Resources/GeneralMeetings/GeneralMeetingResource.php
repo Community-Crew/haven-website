@@ -124,7 +124,8 @@ class GeneralMeetingResource extends Resource
                     TextEntry::make('votes')
                         ->label('Votes now')
                         ->state(fn (GeneralMeeting $record) => $record->tally()['votes'])
-                        ->helperText(fn (GeneralMeeting $record) => $record->tally()['proxy_votes'].' by proxy, '.$record->tally()['advance_votes'].' in advance by mail'),
+                        ->helperText(fn (GeneralMeeting $record) => $record->tally()['proxy_votes'].' by proxy, '.$record->tally()['advance_votes'].' in advance by mail'
+                            .($record->tally()['advance_present'] ? ' ('.$record->tally()['advance_present'].' of them also here)' : '')),
                     TextEntry::make('attended')
                         ->label('Members attended at all')
                         ->state(fn (GeneralMeeting $record) => $record->attendances()->where('capacity', AttendanceCapacity::MEMBER)->distinct()->count('user_id')),

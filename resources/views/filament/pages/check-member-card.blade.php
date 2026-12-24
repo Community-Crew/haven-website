@@ -143,13 +143,13 @@
                         @endif
                     </div>
                     @if ($meetingScan['voted_in_advance'])
-                        <div class="mc__answers">Voted in advance by mail: those votes don't count while they're here. Check which items they voted on.</div>
+                        <div class="mc__answers">Voted in advance by mail: those votes stand. They don't vote again on the items in their mail.</div>
                     @endif
                 @endif
                 <div class="mc__answers">
                     In the room: {{ $meetingScan['tally']['present'] }} · votes: {{ $meetingScan['tally']['votes'] }}
                     @if ($meetingScan['tally']['proxy_votes'] || $meetingScan['tally']['advance_votes'])
-                        ({{ $meetingScan['tally']['proxy_votes'] }} by proxy, {{ $meetingScan['tally']['advance_votes'] }} in advance)
+                        ({{ $meetingScan['tally']['proxy_votes'] }} by proxy, {{ $meetingScan['tally']['advance_votes'] }} in advance by mail)
                     @endif
                 </div>
             </section>

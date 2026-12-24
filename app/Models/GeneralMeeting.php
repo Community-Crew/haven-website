@@ -123,11 +123,15 @@ class GeneralMeeting extends Model
     /**
      * Who's in the room and how many votes there are, right now: members
      * with voting rights who are present, the proxies they hold for members
-     * who aren't, and votes sent in advance by members who aren't here
-     * either (someone who comes after all votes themselves). `others` are
-     * the people in the room without a vote.
+     * who aren't (someone who comes after all votes themselves), and every
+     * vote sent in advance by mail. Those stand once cast (art. 15.6: they
+     * count as cast at the meeting, and art. 17.2 keeps them for a revote),
+     * also when the member comes after all - then they're one vote, not
+     * two: `advance_present` says how many of them are in the room, where
+     * they mustn't vote again on what their mail already covers. `others`
+     * are the people in the room without a vote.
      *
-     * @return array{present: int, others: int, voters: int, proxy_votes: int, advance_votes: int, votes: int}
+     * @return array{present: int, others: int, voters: int, proxy_votes: int, advance_votes: int, advance_present: int, votes: int}
      */
     public function tally(): array
     {
@@ -136,7 +140,7 @@ class GeneralMeeting extends Model
         $present = $members->pluck('user_id')->unique();
         $voters = $members->where('has_voting_rights', true)->pluck('user_id')->unique();
 
-        $advanceVotes = $this->advanceVotes()->whereNotIn('user_id', $present)->count();
+        $advanceVoters = $this->advanceVotes()->pluck('user_id')->unique();
 
         $proxyVotes = $this->proxies()
             ->whereIn('proxy_id', $voters)
@@ -148,8 +152,9 @@ class GeneralMeeting extends Model
             'others' => $open->count() - $members->count(),
             'voters' => $voters->count(),
             'proxy_votes' => $proxyVotes,
-            'advance_votes' => $advanceVotes,
-            'votes' => $voters->count() + $proxyVotes + $advanceVotes,
+            'advance_votes' => $advanceVoters->count(),
+            'advance_present' => $advanceVoters->intersect($present)->count(),
+            'votes' => $voters->merge($advanceVoters)->unique()->count() + $proxyVotes,
         ];
     }
 

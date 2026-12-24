@@ -137,12 +137,12 @@ it('counts proxy votes only while the holder is in and the giver is not', functi
     scanAt($this->meeting, $nonVoter);
 
     expect($scan['proxies_for'])->toBe([$giver->name])
-        ->and($this->meeting->tally())->toBe(['present' => 2, 'others' => 0, 'voters' => 1, 'proxy_votes' => 1, 'advance_votes' => 0, 'votes' => 2]);
+        ->and($this->meeting->tally())->toBe(['present' => 2, 'others' => 0, 'voters' => 1, 'proxy_votes' => 1, 'advance_votes' => 0, 'advance_present' => 0, 'votes' => 2]);
 
     // The giver turns up after all and votes themselves.
     scanAt($this->meeting, $giver);
 
-    expect($this->meeting->tally())->toBe(['present' => 3, 'others' => 0, 'voters' => 2, 'proxy_votes' => 0, 'advance_votes' => 0, 'votes' => 2]);
+    expect($this->meeting->tally())->toBe(['present' => 3, 'others' => 0, 'voters' => 2, 'proxy_votes' => 0, 'advance_votes' => 0, 'advance_present' => 0, 'votes' => 2]);
 });
 
 it('checks proxies against the rules', function () {
@@ -332,11 +332,17 @@ it('counts votes sent in advance by mail, within the rules (art. 15.6)', functio
         // No proxy on top of it, or the vote counts twice.
         ->and($service->proxyProblem($this->meeting, $voter, $other))->toContain('voted in advance');
 
-    // They turn up after all: they vote in the room, the mail stops counting.
+    // They turn up after all: the mailed votes stand (art. 15.6), and
+    // they're still one vote, not two.
     $scan = scanAt($this->meeting, $voter);
 
     expect($scan['voted_in_advance'])->toBeTrue()
-        ->and($this->meeting->tally())->toMatchArray(['advance_votes' => 0, 'voters' => 1, 'votes' => 1]);
+        ->and($this->meeting->tally())->toMatchArray(['advance_votes' => 1, 'advance_present' => 1, 'voters' => 1, 'votes' => 1]);
+
+    // Someone else in the room adds a vote of their own.
+    scanAt($this->meeting, $other);
+
+    expect($this->meeting->tally())->toMatchArray(['voters' => 2, 'advance_votes' => 1, 'votes' => 2]);
 });
 
 it('puts a suspended member\'s appeal on the agenda from the form', function () {

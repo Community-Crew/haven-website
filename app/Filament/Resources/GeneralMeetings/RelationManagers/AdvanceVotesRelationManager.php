@@ -28,7 +28,8 @@ use Illuminate\Support\Carbon;
 /**
  * Votes sent in advance by mail (statutes art. 15.6), once the board opened
  * that for the meeting. The board records each mail as it comes in, with
- * the mail itself attached; the votes in it count as cast at the meeting.
+ * the mail itself attached; the votes in it count as cast at the meeting,
+ * also if the member turns up after all.
  * The votes per item stay in the mail - this only keeps track of whose
  * votes count, so none are counted twice.
  */
@@ -92,11 +93,11 @@ class AdvanceVotesRelationManager extends RelationManager
                     ->label('Mail saved')
                     ->boolean()
                     ->state(fn (GeneralMeetingAdvanceVote $record) => $record->document_path !== null),
-                IconColumn::make('counts')
-                    ->label('Counts now')
+                IconColumn::make('present')
+                    ->label('Also in the room')
                     ->boolean()
-                    ->tooltip('Not while they\'re in the room themselves: then they vote there.')
-                    ->state(fn (GeneralMeetingAdvanceVote $record) => ! in_array($record->user_id, $present(), true)),
+                    ->tooltip('Their mailed votes still stand (art. 15.6). Don\'t let them vote again on what the mail covers.')
+                    ->state(fn (GeneralMeetingAdvanceVote $record) => in_array($record->user_id, $present(), true)),
             ])
             ->headerActions([
                 CreateAction::make()
