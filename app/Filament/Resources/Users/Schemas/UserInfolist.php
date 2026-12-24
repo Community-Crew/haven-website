@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users\Schemas;
 
 use App\Filament\Support\AccountLifecycleActions;
+use App\Models\User;
 use App\Support\PostalAddress;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
@@ -22,13 +23,13 @@ class UserInfolist
                             ->label('Email address'),
                         TextEntry::make('phone')
                             ->label('Phone number')
-                            ->placeholder('-')
+                            ->placeholder(fn ($record) => self::emptyOrUnreadable($record, 'phone'))
                             ->helperText(fn ($record) => $record->phone_verified_at
                                 ? 'Verified over WhatsApp on '.$record->phone_verified_at->format('d-m-Y').'.'
                                 : 'Not verified.'),
                         TextEntry::make('birth_date')
                             ->date('d-m-Y')
-                            ->placeholder('-'),
+                            ->placeholder(fn ($record) => self::emptyOrUnreadable($record, 'birth_date')),
                         TextEntry::make('unit')
                             ->label('Unit')
                             ->placeholder('No unit assigned')
@@ -41,7 +42,7 @@ class UserInfolist
                             ->label('Postal address')
                             ->state(fn ($record) => PostalAddress::format($record?->postal_address))
                             ->visible(fn ($record) => $record?->moved_out_at !== null)
-                            ->placeholder('-'),
+                            ->placeholder(fn ($record) => self::emptyOrUnreadable($record, 'postal_address')),
                         TextEntry::make('access_tag')
                             ->label('Tag / key')
                             ->state(fn ($record) => $record?->access_tag_hash ? 'Linked' : 'Not linked')
@@ -99,5 +100,17 @@ class UserInfolist
                                 : AccountLifecycleActions::deactivate('deactivateFromStatus')),
                     ]),
             ]);
+    }
+
+    /**
+     * '-' for an empty field; a warning for one that's stored but can't be
+     * decrypted (see ToleratesUnreadableEncryption), so it isn't mistaken
+     * for empty.
+     */
+    private static function emptyOrUnreadable(?User $record, string $attribute): string
+    {
+        return $record?->hasUnreadable($attribute)
+            ? 'Unreadable - clear it, or ask them to enter it again'
+            : '-';
     }
 }

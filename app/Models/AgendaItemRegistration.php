@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\RegistrationStatus;
 use App\Traits\Auditable;
+use App\Traits\ToleratesUnreadableEncryption;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class AgendaItemRegistration extends Model
 {
-    use Auditable;
+    use Auditable, ToleratesUnreadableEncryption;
 
     protected $fillable = [
         'agenda_item_id',
