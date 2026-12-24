@@ -21,6 +21,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -34,7 +35,10 @@ class AttendancesRelationManager extends RelationManager
 {
     protected static string $relationship = 'attendances';
 
-    protected static ?string $title = 'Attendance';
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return __('Attendance');
+    }
 
     public function isReadOnly(): bool
     {
@@ -49,13 +53,13 @@ class AttendancesRelationManager extends RelationManager
             ->poll('10s')
             ->columns([
                 TextColumn::make('name')
-                    ->label('Name')
+                    ->label(__('Name'))
                     ->state(fn (GeneralMeetingAttendance $record) => $record->displayName())
                     ->searchable(query: fn (Builder $query, string $search) => $query->where(fn ($query) => $query
                         ->where('guest_name', 'ilike', "%{$search}%")
                         ->orWhereHas('user', fn ($user) => $user->where('name', 'ilike', "%{$search}%")))),
                 TextColumn::make('capacity')
-                    ->label('As')
+                    ->label(__('As'))
                     ->badge()
                     ->color(fn (AttendanceCapacity $state) => match ($state) {
                         AttendanceCapacity::MEMBER => 'success',
@@ -64,22 +68,22 @@ class AttendancesRelationManager extends RelationManager
                     }),
                 TextColumn::make('member_number')->label('#')->placeholder('-'),
                 IconColumn::make('is_remote')
-                    ->label('Online')
+                    ->label(__('Online'))
                     ->boolean()
                     ->trueIcon(Heroicon::Signal)
                     ->falseIcon(Heroicon::BuildingOffice)
-                    ->tooltip(fn ($record) => $record->is_remote ? 'Took part online in the app (art. 15.5)' : 'In the room'),
-                IconColumn::make('has_voting_rights')->label('Can vote')->boolean(),
-                TextColumn::make('arrived_at')->label('Arrived')->dateTime('H:i'),
-                TextColumn::make('left_at')->label('Left')->dateTime('H:i')->placeholder('Still here'),
+                    ->tooltip(fn ($record) => $record->is_remote ? __('Took part online in the app (art. 15.5)') : __('In the room')),
+                IconColumn::make('has_voting_rights')->label(__('Can vote'))->boolean(),
+                TextColumn::make('arrived_at')->label(__('Arrived'))->dateTime('H:i'),
+                TextColumn::make('left_at')->label(__('Left'))->dateTime('H:i')->placeholder(__('Still here')),
                 TextColumn::make('duration')
-                    ->label('Time')
+                    ->label(__('Time'))
                     ->state(fn (GeneralMeetingAttendance $record) => self::duration($record)),
             ])
             ->filters([
-                SelectFilter::make('capacity')->label('As')->options(AttendanceCapacity::class),
+                SelectFilter::make('capacity')->label(__('As'))->options(AttendanceCapacity::class),
                 TernaryFilter::make('present')
-                    ->label('In the room')
+                    ->label(__('In the room'))
                     ->queries(
                         true: fn (Builder $query) => $query->whereNull('left_at'),
                         false: fn (Builder $query) => $query->whereNotNull('left_at'),
@@ -87,13 +91,13 @@ class AttendancesRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('checkIn')
-                    ->label('Check in member')
+                    ->label(__('Check in member'))
                     ->icon(Heroicon::UserPlus)
-                    ->modalDescription('For a member without their phone. Suspended members whose appeal is on the agenda can be checked in too, without a vote.')
+                    ->modalDescription(__('For a member without their phone. Suspended members whose appeal is on the agenda can be checked in too, without a vote.'))
                     ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
                     ->schema([
                         Select::make('user_id')
-                            ->label('Member')
+                            ->label(__('Member'))
                             ->searchable()
                             ->getSearchResultsUsing(fn (string $search) => $this->memberAndAppealOptions($search))
                             ->getOptionLabelUsing(fn ($value) => ($user = User::find($value)) ? GeneralMeetingResource::memberLabel($user) : null)
@@ -105,18 +109,18 @@ class AttendancesRelationManager extends RelationManager
                         auth()->user(),
                     )),
                 Action::make('addOther')
-                    ->label('Add non-member')
+                    ->label(__('Add non-member'))
                     ->icon(Heroicon::UserPlus)
                     ->color('gray')
-                    ->modalDescription('Others with access (art. 15.1) or a guest the board admits (art. 15.2). They never vote. Pick their account if they have one, or just fill in a name.')
+                    ->modalDescription(__('Others with access (art. 15.1) or a guest the board admits (art. 15.2). They never vote. Pick their account if they have one, or just fill in a name.'))
                     ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
                     ->schema([
                         Select::make('capacity')
-                            ->label('As')
+                            ->label(__('As'))
                             ->options(AttendanceCapacity::nonMemberOptions())
                             ->required(),
                         Select::make('user_id')
-                            ->label('Account')
+                            ->label(__('Account'))
                             ->searchable()
                             ->getSearchResultsUsing(fn (string $search) => User::query()
                                 ->where('name', 'ilike', '%'.addcslashes($search, '%_\\').'%')
@@ -127,7 +131,7 @@ class AttendancesRelationManager extends RelationManager
                             ->getOptionLabelUsing(fn ($value) => User::find($value)?->name)
                             ->requiredWithout('guest_name'),
                         TextInput::make('guest_name')
-                            ->label('Or name')
+                            ->label(__('Or name'))
                             ->maxLength(120)
                             ->requiredWithout('user_id'),
                     ])
@@ -139,25 +143,25 @@ class AttendancesRelationManager extends RelationManager
                         auth()->user(),
                     )),
                 Action::make('export')
-                    ->label('Export CSV')
+                    ->label(__('Export CSV'))
                     ->icon(Heroicon::ArrowDownTray)
                     ->color('gray')
                     ->action(fn () => $this->exportCsv()),
             ])
             ->recordActions([
                 Action::make('leave')
-                    ->label('Check out')
+                    ->label(__('Check out'))
                     ->icon(Heroicon::ArrowRightStartOnRectangle)
                     ->color('gray')
                     ->visible(fn (GeneralMeetingAttendance $record) => $record->left_at === null)
                     ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
                     ->action(fn (GeneralMeetingAttendance $record) => $record->update(['left_at' => now()])),
                 EditAction::make()
-                    ->label('Correct times')
+                    ->label(__('Correct times'))
                     ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
                     ->schema([
-                        DateTimePicker::make('arrived_at')->label('Arrived')->seconds(false)->required(),
-                        DateTimePicker::make('left_at')->label('Left')->seconds(false)->after('arrived_at'),
+                        DateTimePicker::make('arrived_at')->label(__('Arrived'))->seconds(false)->required(),
+                        DateTimePicker::make('left_at')->label(__('Left'))->seconds(false)->after('arrived_at'),
                     ]),
                 DeleteAction::make()
                     ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord())),
@@ -194,7 +198,7 @@ class AttendancesRelationManager extends RelationManager
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Name', 'As', 'Member number', 'Voting rights', 'Arrived', 'Left']);
+            fputcsv($out, [__('Name'), __('As'), __('Member number'), __('Voting rights'), __('Arrived'), __('Left')]);
 
             foreach ($rows as $row) {
                 fputcsv($out, [

@@ -57,6 +57,7 @@ use App\Http\Controllers\Api\Webhook\WhatsAppWebhookController;
 use App\Http\Middleware\EnsureUserAcceptedPrivacyPolicy;
 use App\Http\Middleware\EnsureUserCanManageMembership;
 use App\Http\Middleware\EnsureUserIsActivated;
+use App\Http\Middleware\UseUserLocale;
 use App\Http\Middleware\ValidateKeycloakToken;
 use Illuminate\Support\Facades\Route;
 
@@ -102,7 +103,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->middleware('throttle:60,1');
 });
 
-Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])->group(function () {
+Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class, UseUserLocale::class])->group(function () {
     // User
     Route::get('/user', UserController::class)->name('user.show');
     // Deliberately outside every gate below: anyone - paused, moved out,

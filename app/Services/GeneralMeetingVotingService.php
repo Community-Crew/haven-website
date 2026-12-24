@@ -38,36 +38,36 @@ class GeneralMeetingVotingService
     public function open(GeneralMeetingAgendaItem $item, BallotMethod $method, ?User $by = null, bool $secret = false): GeneralMeetingBallot
     {
         if (! $item->type->isVoted()) {
-            throw new InvalidArgumentException('This item has no vote.');
+            throw new InvalidArgumentException(__('This item has no vote.'));
         }
 
         if ($method === BallotMethod::ELECTRONIC && ! $item->generalMeeting->electronic_voting_open) {
-            throw new InvalidArgumentException('Voting in the app isn\'t open for this meeting: the board has to open it with the invitation (art. 15.5).');
+            throw new InvalidArgumentException(__('Voting in the app isn\'t open for this meeting: the board has to open it with the invitation (art. 15.5).'));
         }
 
         if ($item->openBallot()) {
-            throw new InvalidArgumentException('A vote on this item is already open.');
+            throw new InvalidArgumentException(__('A vote on this item is already open.'));
         }
 
         $last = $item->lastBallot();
 
         if ($last?->outcome === BallotOutcome::LOT_NEEDED) {
-            throw new InvalidArgumentException('Record the drawing of lots first.');
+            throw new InvalidArgumentException(__('Record the drawing of lots first.'));
         }
 
         if ($item->type === AgendaItemType::ELECTION) {
             if ($last?->outcome === BallotOutcome::ELECTED) {
-                throw new InvalidArgumentException('Someone is already elected on this item.');
+                throw new InvalidArgumentException(__('Someone is already elected on this item.'));
             }
 
             $candidates = $last ? $this->nextCandidateIds($last) : $item->candidates()->pluck('id')->all();
 
             if ($candidates === []) {
-                throw new InvalidArgumentException('Add the candidates first.');
+                throw new InvalidArgumentException(__('Add the candidates first.'));
             }
 
             if ($method === BallotMethod::ACCLAMATION && count($candidates) !== 1) {
-                throw new InvalidArgumentException('Acclamation only works with one candidate.');
+                throw new InvalidArgumentException(__('Acclamation only works with one candidate.'));
             }
         }
 
@@ -115,7 +115,7 @@ class GeneralMeetingVotingService
         $max = $this->maxRoomVotes($ballot);
 
         if ($ballot->method !== BallotMethod::ACCLAMATION && $inRoom > $max) {
-            throw new InvalidArgumentException("That's {$inRoom} votes in the room, but only {$max} could be cast there (the rest came by mail).");
+            throw new InvalidArgumentException(__("That's :count votes in the room, but only :max could be cast there (the rest came by mail).", ['count' => $inRoom, 'max' => $max]));
         }
 
         return $this->close($ballot, $room, $by);
@@ -139,16 +139,16 @@ class GeneralMeetingVotingService
             $room = ['for' => 0, 'against' => 0, 'blank' => 0, 'invalid' => 0, 'candidates' => array_fill_keys($ballot->candidate_ids ?? [], 0)];
 
             foreach (array_filter($votes, 'filled') as $key => $value) {
-                $slot = $allowed->get((string) $key) ?? throw new InvalidArgumentException("{$key} can't vote in this ballot.");
+                $slot = $allowed->get((string) $key) ?? throw new InvalidArgumentException(__(":key can't vote in this ballot.", ['key' => $key]));
                 $candidate = str_starts_with($value, 'candidate:') ? (int) substr($value, 10) : null;
                 $choice = $candidate ? null : VoteChoice::from($value);
 
                 if ($candidate !== null && ! array_key_exists($candidate, $room['candidates'])) {
-                    throw new InvalidArgumentException('That candidate isn\'t on this ballot.');
+                    throw new InvalidArgumentException(__('That candidate isn\'t on this ballot.'));
                 }
 
                 if ($isElection && $choice !== null && $choice !== VoteChoice::BLANK) {
-                    throw new InvalidArgumentException('In an election, vote for a candidate or blank.');
+                    throw new InvalidArgumentException(__('In an election, vote for a candidate or blank.'));
                 }
 
                 $ballot->votes()->create([
@@ -235,17 +235,17 @@ class GeneralMeetingVotingService
         $this->assertOpen($ballot);
 
         if ($ballot->method !== BallotMethod::ELECTRONIC) {
-            throw new InvalidArgumentException('This vote isn\'t held in the app.');
+            throw new InvalidArgumentException(__('This vote isn\'t held in the app.'));
         }
 
         $mine = collect($this->rollCallSlots($ballot))->firstWhere('key', $slot);
 
         if (! $mine || $mine['voter_id'] !== $user->id) {
-            throw new InvalidArgumentException('You can\'t cast that vote.');
+            throw new InvalidArgumentException(__('You can\'t cast that vote.'));
         }
 
         if (! $ballot->agendaItem->generalMeeting->attendances()->where('user_id', $user->id)->whereNull('left_at')->exists()) {
-            throw new InvalidArgumentException('Join the meeting first: in the room, or online in the app.');
+            throw new InvalidArgumentException(__('Join the meeting first: in the room, or online in the app.'));
         }
 
         [$choice, $candidate] = $this->parse($ballot, $value);
@@ -254,7 +254,7 @@ class GeneralMeetingVotingService
             $ballot->newQuery()->whereKey($ballot->id)->lockForUpdate()->first();
 
             if ($ballot->participations()->where('slot', $slot)->exists()) {
-                throw new InvalidArgumentException('That vote is in already.');
+                throw new InvalidArgumentException(__('That vote is in already.'));
             }
 
             $ballot->participations()->create(['slot' => $slot, 'voter_id' => $user->id]);
@@ -312,7 +312,7 @@ class GeneralMeetingVotingService
     private function parse(GeneralMeetingBallot $ballot, string $value): array
     {
         if (! array_key_exists($value, $this->options($ballot))) {
-            throw new InvalidArgumentException('That isn\'t one of the choices.');
+            throw new InvalidArgumentException(__('That isn\'t one of the choices.'));
         }
 
         return str_starts_with($value, 'candidate:') ? [null, (int) substr($value, 10)] : [VoteChoice::from($value), null];
@@ -344,7 +344,7 @@ class GeneralMeetingVotingService
 
             foreach ($proxies->get($voter->id, collect()) as $proxy) {
                 if (! in_array($proxy->grantor_id, $mailed, true)) {
-                    $slots[] = ['key' => "{$voter->id}:{$proxy->grantor_id}", 'voter_id' => $voter->id, 'on_behalf_of_id' => $proxy->grantor_id, 'label' => "{$voter->name}, for {$proxy->grantor->name}"];
+                    $slots[] = ['key' => "{$voter->id}:{$proxy->grantor_id}", 'voter_id' => $voter->id, 'on_behalf_of_id' => $proxy->grantor_id, 'label' => __(':name, for :grantor', ['name' => $voter->name, 'grantor' => $proxy->grantor->name])];
                 }
             }
         }
@@ -359,13 +359,13 @@ class GeneralMeetingVotingService
     public function recordLot(GeneralMeetingBallot $ballot, GeneralMeetingCandidate $candidate): GeneralMeetingBallot
     {
         if ($ballot->outcome !== BallotOutcome::LOT_NEEDED) {
-            throw new InvalidArgumentException('This ballot doesn\'t need lots.');
+            throw new InvalidArgumentException(__('This ballot doesn\'t need lots.'));
         }
 
         [$mode, $tied] = $this->lot($ballot);
 
         if (! in_array($candidate->id, $tied, true)) {
-            throw new InvalidArgumentException('Only one of the tied candidates can come out of the lot.');
+            throw new InvalidArgumentException(__('Only one of the tied candidates can come out of the lot.'));
         }
 
         $ballot->update($mode === 'elect'
@@ -431,34 +431,34 @@ class GeneralMeetingVotingService
     {
         if ($ballot->isOpen()) {
             $app = $ballot->method === BallotMethod::ELECTRONIC
-                ? ', '.$ballot->participations()->count().' of '.count($ballot->slots ?? []).' in the app so far'
+                ? ', '.__(':count of :total in the app so far', ['count' => $ballot->participations()->count(), 'total' => count($ballot->slots ?? [])])
                 : '';
 
-            return "Round {$ballot->round}: open, {$ballot->eligible_votes} votes in the room or by mail{$app}";
+            return __('Round :round: open, :votes votes in the room or by mail', ['round' => $ballot->round, 'votes' => $ballot->eligible_votes]).$app;
         }
 
         $outcome = $ballot->outcome->getLabel();
 
         if ($ballot->method === BallotMethod::ACCLAMATION) {
-            return "{$outcome} by acclamation";
+            return __(':outcome by acclamation', ['outcome' => $outcome]);
         }
 
         $totals = $this->totals($ballot);
-        $mail = $totals['mail']['voters'] ? ", {$totals['mail']['voters']} by mail" : '';
+        $mail = $totals['mail']['voters'] ? ', '.__(':count by mail', ['count' => $totals['mail']['voters']]) : '';
 
         if ($ballot->candidate_ids !== null) {
             $names = GeneralMeetingCandidate::query()->whereKey(array_keys($totals['candidates']))->pluck('name', 'id');
             $line = collect($totals['candidates'])->map(fn (int $count, int $id) => ($names[$id] ?? '?').' '.$count)->join(', ');
             $who = match ($ballot->outcome) {
-                BallotOutcome::ELECTED => ': '.$ballot->electedCandidate?->name.($ballot->decided_by_lot ? ' (by lot)' : ''),
-                BallotOutcome::NEXT_ROUND => $ballot->eliminatedCandidate ? ', '.$ballot->eliminatedCandidate->name.' drops out'.($ballot->decided_by_lot ? ' (by lot)' : '') : '',
+                BallotOutcome::ELECTED => ': '.$ballot->electedCandidate?->name.($ballot->decided_by_lot ? ' ('.__('by lot').')' : ''),
+                BallotOutcome::NEXT_ROUND => $ballot->eliminatedCandidate ? ', '.$ballot->eliminatedCandidate->name.' '.__('drops out').($ballot->decided_by_lot ? ' ('.__('by lot').')' : '') : '',
                 default => '',
             };
 
-            return "Round {$ballot->round}: {$outcome}{$who} ({$line}; {$totals['blank']} blank{$mail})";
+            return __('Round :round', ['round' => $ballot->round]).": {$outcome}{$who} ({$line}; ".__(':count blank', ['count' => $totals['blank']])."{$mail})";
         }
 
-        return "{$outcome}: {$totals['for']} for, {$totals['against']} against, {$totals['blank']} blank{$mail}";
+        return "{$outcome}: ".__(':for for, :against against, :blank blank', ['for' => $totals['for'], 'against' => $totals['against'], 'blank' => $totals['blank']]).$mail;
     }
 
     /**
@@ -616,7 +616,7 @@ class GeneralMeetingVotingService
     private function assertOpen(GeneralMeetingBallot $ballot): void
     {
         if (! $ballot->isOpen()) {
-            throw new InvalidArgumentException('This vote is already closed.');
+            throw new InvalidArgumentException(__('This vote is already closed.'));
         }
     }
 }

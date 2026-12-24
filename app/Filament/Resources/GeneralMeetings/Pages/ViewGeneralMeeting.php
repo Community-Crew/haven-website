@@ -28,7 +28,7 @@ class ViewGeneralMeeting extends ViewRecord
 
     public function getContentTabLabel(): ?string
     {
-        return 'Overview';
+        return __('Overview');
     }
 
     /**
@@ -44,49 +44,49 @@ class ViewGeneralMeeting extends ViewRecord
         $notes = [];
 
         if ($items->isEmpty()) {
-            $notes[] = 'The agenda is still empty.';
+            $notes[] = __('The agenda is still empty.');
         }
 
         if ($daysLeft < 7) {
-            $notes[] = "The meeting is in {$daysLeft} days: the invitation, with the items on it, has to go out at least 7 days before (art. 18).";
+            $notes[] = __('The meeting is in :days days: the invitation, with the items on it, has to go out at least 7 days before (art. 18).', ['days' => $daysLeft]);
         }
 
         foreach ($items->filter(fn (GeneralMeetingAgendaItem $item) => $item->type->needsQualifiedMajority()) as $item) {
             if (! $item->document_path) {
-                $notes[] = "\"{$item->title}\" has no document: the full text has to be open to members at least 5 days before (art. 19.2).";
+                $notes[] = __('":title" has no document: the full text has to be open to members at least 5 days before (art. 19.2).', ['title' => $item->title]);
             } elseif ($daysLeft < 5) {
-                $notes[] = "\"{$item->title}\": the full text has to be out at least 5 days before (art. 19.2).";
+                $notes[] = __('":title": the full text has to be out at least 5 days before (art. 19.2).', ['title' => $item->title]);
             }
         }
 
         return $notes === []
-            ? 'Members see the agenda and its documents in the app. Send the invitation as usual.'
-            : implode(' ', $notes).' Members see the agenda and its documents in the app; send the invitation as usual.';
+            ? __('Members see the agenda and its documents in the app. Send the invitation as usual.')
+            : implode(' ', $notes).' '.__('Members see the agenda and its documents in the app. Send the invitation as usual.');
     }
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('scan')
-                ->label('Scan passes')
+                ->label(__('Scan passes'))
                 ->icon(Heroicon::QrCode)
                 ->url(fn (GeneralMeeting $record) => CheckMemberCard::getUrl(['meeting' => $record->id]))
                 ->visible(fn (GeneralMeeting $record) => auth()->user()->can('update', $record)),
             Action::make('publishAgenda')
-                ->label('Publish agenda')
+                ->label(__('Publish agenda'))
                 ->icon(Heroicon::Megaphone)
                 ->color('gray')
                 ->visible(fn (GeneralMeeting $record) => $record->agenda_published_at === null)
                 ->authorize(fn (GeneralMeeting $record) => auth()->user()->can('update', $record))
                 ->requiresConfirmation()
-                ->modalHeading('Publish the agenda in the app?')
+                ->modalHeading(__('Publish the agenda in the app?'))
                 ->modalDescription(fn (GeneralMeeting $record) => self::publishWarnings($record))
                 ->action(function (GeneralMeeting $record) {
                     $record->update(['agenda_published_at' => now()]);
-                    Notification::make()->title('Members can see the agenda in the app')->success()->send();
+                    Notification::make()->title(__('Members can see the agenda in the app'))->success()->send();
                 }),
             Action::make('unpublishAgenda')
-                ->label('Hide agenda')
+                ->label(__('Hide agenda'))
                 ->icon(Heroicon::EyeSlash)
                 ->color('gray')
                 ->visible(fn (GeneralMeeting $record) => $record->agenda_published_at !== null)
@@ -94,23 +94,23 @@ class ViewGeneralMeeting extends ViewRecord
                 ->requiresConfirmation()
                 ->action(fn (GeneralMeeting $record) => $record->update(['agenda_published_at' => null])),
             Action::make('minutes')
-                ->label('Download minutes')
+                ->label(__('Download minutes'))
                 ->icon(Heroicon::ArrowDownTray)
                 ->color('gray')
                 ->visible(fn (GeneralMeeting $record) => $record->minutes_path !== null)
                 ->url(fn (GeneralMeeting $record) => $record->minutesUrl(), shouldOpenInNewTab: true),
             Action::make('close')
-                ->label('End meeting')
+                ->label(__('End meeting'))
                 ->icon(Heroicon::Stop)
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalDescription('Everyone still checked in is marked as having left now.')
+                ->modalDescription(__('Everyone still checked in is marked as having left now.'))
                 ->visible(fn (GeneralMeeting $record) => $record->attendances()->whereNull('left_at')->exists())
                 ->authorize(fn (GeneralMeeting $record) => auth()->user()->can('update', $record))
                 ->action(function (GeneralMeeting $record) {
                     $count = app(GeneralMeetingService::class)->close($record);
 
-                    Notification::make()->title("{$count} checked out")->success()->send();
+                    Notification::make()->title(__(':count checked out', ['count' => $count]))->success()->send();
                 }),
             EditAction::make(),
         ];

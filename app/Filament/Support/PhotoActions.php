@@ -24,13 +24,13 @@ class PhotoActions
     public static function manage(): Action
     {
         return Action::make('memberPhoto')
-            ->label('Photo')
+            ->label(__('Photo'))
             ->icon('heroicon-m-camera')
             ->color('gray')
             ->visible(fn (?User $record): bool => $record !== null && (bool) auth()->user()?->can(User::PHOTO_PERMISSION))
-            ->modalHeading(fn (User $record): string => "Photo of {$record->name}")
-            ->modalDescription('Only the board sees this photo: here and when scanning their Haven pass.')
-            ->modalSubmitActionLabel('Save')
+            ->modalHeading(fn (User $record): string => __('Photo of :name', ['name' => $record->name]))
+            ->modalDescription(__('Only the board sees this photo: here and when scanning their Haven pass.'))
+            ->modalSubmitActionLabel(__('Save'))
             ->fillForm(fn (User $record): array => ['photo' => $record->photo()?->path])
             ->schema([
                 FileUpload::make('photo')
@@ -60,7 +60,7 @@ class PhotoActions
                 $media = $path === null ? null : self::uploadedPhoto($record, $path);
 
                 if ($path !== null && $media === null) {
-                    Notification::make()->title('That photo could not be found. Upload it again.')->danger()->send();
+                    Notification::make()->title(__('That photo could not be found. Upload it again.'))->danger()->send();
 
                     return;
                 }
@@ -71,9 +71,9 @@ class PhotoActions
                     ->performedOn($record)
                     ->causedBy(auth()->user())
                     ->event('updated')
-                    ->log($media ? 'Photo changed' : 'Photo removed');
+                    ->log($media ? 'Photo changed' : __('Photo removed'));
 
-                Notification::make()->title($media ? 'Photo saved' : 'Photo removed')->success()->send();
+                Notification::make()->title($media ? __('Photo saved') : __('Photo removed'))->success()->send();
             });
     }
 

@@ -16,7 +16,7 @@ class EditGeneralMeeting extends EditRecord
         return [
             ViewAction::make(),
             DeleteAction::make()
-                ->modalDescription('This also removes who attended, the proxies and the minutes.'),
+                ->modalDescription(__('This also removes who attended, the proxies and the minutes.')),
         ];
     }
 }

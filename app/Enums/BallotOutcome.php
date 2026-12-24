@@ -19,12 +19,12 @@ enum BallotOutcome: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::ADOPTED => 'Adopted',
-            self::REJECTED => 'Rejected',
-            self::NO_QUORUM => 'Not decided: under 2/3 present',
-            self::ELECTED => 'Elected',
-            self::NEXT_ROUND => 'No majority: next round',
-            self::LOT_NEEDED => 'Tie: draw lots',
+            self::ADOPTED => __('Adopted'),
+            self::REJECTED => __('Rejected'),
+            self::NO_QUORUM => __('Not decided: under 2/3 present'),
+            self::ELECTED => __('Elected'),
+            self::NEXT_ROUND => __('No majority: next round'),
+            self::LOT_NEEDED => __('Tie: draw lots'),
         };
     }
 }

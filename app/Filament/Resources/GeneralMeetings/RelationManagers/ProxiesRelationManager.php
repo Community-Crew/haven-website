@@ -22,6 +22,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Proxies (machtigingen): a member who can't come lets another vote for
@@ -32,7 +33,10 @@ class ProxiesRelationManager extends RelationManager
 {
     protected static string $relationship = 'proxies';
 
-    protected static ?string $title = 'Proxies';
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return __('Proxies');
+    }
 
     public function isReadOnly(): bool
     {
@@ -42,8 +46,8 @@ class ProxiesRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            self::memberSelect('grantor_id', 'Member who can\'t come'),
-            self::memberSelect('proxy_id', 'Votes for them')
+            self::memberSelect('grantor_id', __('Member who can\'t come')),
+            self::memberSelect('proxy_id', __('Votes for them'))
                 ->rule(fn (Get $get, ?GeneralMeetingProxy $record) => function (string $attribute, $value, Closure $fail) use ($get, $record) {
                     $grantor = User::find($get('grantor_id'));
                     $proxy = User::find($value);
@@ -52,7 +56,7 @@ class ProxiesRelationManager extends RelationManager
                         $fail($problem);
                     }
                 }),
-            self::documentUpload('Written proxy', 'Art. 15.4 wants it in writing: the signed letter, a photo of it, or the mail (PDF, image or .eml).'),
+            self::documentUpload(__('Written proxy'), __('Art. 15.4 wants it in writing: the signed letter, a photo of it, or the mail (PDF, image or .eml).')),
         ]);
     }
 
@@ -91,27 +95,27 @@ class ProxiesRelationManager extends RelationManager
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['grantor', 'proxy']))
             ->columns([
-                TextColumn::make('grantor.name')->label('Member who can\'t come')->searchable(),
-                TextColumn::make('proxy.name')->label('Votes for them')->searchable(),
+                TextColumn::make('grantor.name')->label(__('Member who can\'t come'))->searchable(),
+                TextColumn::make('proxy.name')->label(__('Votes for them'))->searchable(),
                 IconColumn::make('document_path')
-                    ->label('In writing')
+                    ->label(__('In writing'))
                     ->boolean()
                     ->state(fn (GeneralMeetingProxy $record) => $record->document_path !== null),
                 IconColumn::make('counts')
-                    ->label('Counts now')
+                    ->label(__('Counts now'))
                     ->boolean()
-                    ->tooltip('Only while the proxy holder is in the room and the member who gave it isn\'t.')
+                    ->tooltip(__('Only while the proxy holder is in the room and the member who gave it isn\'t.'))
                     ->state(fn (GeneralMeetingProxy $record) => in_array($record->proxy_id, $present(), true)
                         && ! in_array($record->grantor_id, $present(), true)),
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Add proxy')
+                    ->label(__('Add proxy'))
                     ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord())),
             ])
             ->recordActions([
                 Action::make('download')
-                    ->label('Download')
+                    ->label(__('Download'))
                     ->icon(Heroicon::ArrowDownTray)
                     ->color('gray')
                     ->visible(fn (GeneralMeetingProxy $record) => $record->document_path !== null)

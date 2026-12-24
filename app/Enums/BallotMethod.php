@@ -29,11 +29,11 @@ enum BallotMethod: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::ORAL => 'Oral / show of hands',
-            self::PAPER => 'Closed ballot papers',
-            self::ROLL_CALL => 'Roll call (per member)',
-            self::ACCLAMATION => 'Acclamation',
-            self::ELECTRONIC => 'In the app (art. 15.5)',
+            self::ORAL => __('Oral / show of hands'),
+            self::PAPER => __('Closed ballot papers'),
+            self::ROLL_CALL => __('Roll call (per member)'),
+            self::ACCLAMATION => __('Acclamation'),
+            self::ELECTRONIC => __('In the app (art. 15.5)'),
         };
     }
 }

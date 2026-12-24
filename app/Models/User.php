@@ -623,7 +623,8 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
     /**
      * Keep Keycloak tokens and the remember token out of the audit trail -
      * they're secrets, not the kind of change history an audit log is for.
-     * admin_ui is just a display preference (AdminUi), not worth an entry.
+     * admin_ui and admin_locale are just display preferences (AdminUi,
+     * AdminLocale), not worth an entry.
      *
      * Note: can't call parent::auditExcept() here - Auditable is a trait,
      * not a parent class, so `parent::` falls through to Eloquent's magic
@@ -632,6 +633,6 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
      */
     protected function auditExcept(): array
     {
-        return ['updated_at', 'remember_token', 'keycloak_token', 'keycloak_refresh_token', 'pass_secret', 'calendar_token', 'calendar_token_hash', 'phone', 'phone_hash', 'birth_date', 'access_tag_hash', 'postal_address', 'admin_ui'];
+        return ['updated_at', 'remember_token', 'keycloak_token', 'keycloak_refresh_token', 'pass_secret', 'calendar_token', 'calendar_token_hash', 'phone', 'phone_hash', 'birth_date', 'access_tag_hash', 'postal_address', 'admin_ui', 'admin_locale'];
     }
 }

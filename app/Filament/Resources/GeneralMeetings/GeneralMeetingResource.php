@@ -47,62 +47,73 @@ class GeneralMeetingResource extends Resource
 
     protected static string|null|UnitEnum $navigationGroup = 'Members';
 
-    protected static ?string $navigationLabel = 'General meetings';
+    public static function getNavigationLabel(): string
+    {
+        return __('General meetings');
+    }
 
-    protected static ?string $modelLabel = 'general meeting';
+    public static function getModelLabel(): string
+    {
+        return __('general meeting');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('general meetings');
+    }
 
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('title')
+            TextInput::make('title')->label(__('Title'))
                 ->required()
                 ->maxLength(120)
                 ->default(fn () => 'ALV '.now()->translatedFormat('F Y')),
             DateTimePicker::make('starts_at')
-                ->label('Starts at')
+                ->label(__('Starts at'))
                 ->seconds(false)
                 ->required(),
-            TextInput::make('location')
+            TextInput::make('location')->label(__('Location'))
                 ->maxLength(120),
             TextInput::make('max_proxies_per_member')
-                ->label('Most proxies per member')
-                ->helperText('Two per art. 15.4 of the statutes. Empty means no limit.')
+                ->label(__('Most proxies per member'))
+                ->helperText(__('Two per art. 15.4 of the statutes. Empty means no limit.'))
                 ->default(GeneralMeeting::DEFAULT_MAX_PROXIES)
                 ->integer()
                 ->minValue(0)
                 ->maxValue(100),
             Toggle::make('advance_voting_open')
-                ->label('Voting in advance by mail')
-                ->helperText('Art. 15.6: only when the board opened it in writing with the invitation. Votes count from 30 days before the meeting.')
+                ->label(__('Voting in advance by mail'))
+                ->helperText(__('Art. 15.6: only when the board opened it in writing with the invitation. Votes count from 30 days before the meeting.'))
                 ->live(),
             TextInput::make('advance_voting_email')
-                ->label('Mail address for votes')
+                ->label(__('Mail address for votes'))
                 ->email()
                 ->visible(fn (Get $get) => (bool) $get('advance_voting_open'))
                 ->required(fn (Get $get) => (bool) $get('advance_voting_open')),
             Toggle::make('electronic_voting_open')
-                ->label('Voting in the app (art. 15.5)')
-                ->helperText('Members vote in the app on the items you open for it, in the room or online. Only when it\'s in the invitation with its conditions, so it\'s locked once the agenda is published.')
+                ->label(__('Voting in the app (art. 15.5)'))
+                ->helperText(__('Members vote in the app on the items you open for it, in the room or online. Only when it\'s in the invitation with its conditions, so it\'s locked once the agenda is published.'))
                 ->disabled(fn (?GeneralMeeting $record) => $record?->agenda_published_at !== null)
                 ->live(),
             Textarea::make('electronic_voting_conditions')
-                ->label('Conditions (for the invitation)')
+                ->label(__('Conditions (for the invitation)'))
                 ->rows(4)
                 ->default(GeneralMeeting::DEFAULT_ELECTRONIC_CONDITIONS)
-                ->helperText('Art. 15.5 (i): what members need to know to take part this way. Shown in the app.')
+                ->helperText(__('Art. 15.5 (i): what members need to know to take part this way. Shown in the app.'))
                 ->visible(fn (Get $get) => (bool) $get('electronic_voting_open'))
                 ->required(fn (Get $get) => (bool) $get('electronic_voting_open'))
                 ->disabled(fn (?GeneralMeeting $record) => $record?->agenda_published_at !== null)
                 ->columnSpanFull(),
             TextInput::make('electronic_stream_url')
-                ->label('Stream to follow and speak (art. 15.5 (iii), (iv))')
+                ->label(__('Stream to follow and speak (art. 15.5 (iii), (iv))'))
                 ->url()
                 ->maxLength(255)
-                ->helperText('For members online: the link to the video call. Shown in the app once the meeting is about to start.')
+                ->helperText(__('For members online: the link to the video call. Shown in the app once the meeting is about to start.'))
                 ->visible(fn (Get $get) => (bool) $get('electronic_voting_open')),
             Select::make('appeals')
-                ->label('Appeals on the agenda')
-                ->helperText('Art. 6.8: these suspended members may come in to defend themselves, without a vote.')
+                ->label(__('Appeals on the agenda'))
+                ->helperText(__('Art. 6.8: these suspended members may come in to defend themselves, without a vote.'))
                 ->relationship(
                     'appeals',
                     'name',
@@ -117,8 +128,8 @@ class GeneralMeetingResource extends Resource
                 ->preload()
                 ->columnSpanFull(),
             FileUpload::make('minutes_path')
-                ->label('Minutes')
-                ->helperText('PDF. Every member can download it in the app.')
+                ->label(__('Minutes'))
+                ->helperText(__('PDF. Every member can download it in the app.'))
                 ->disk(GeneralMeeting::DOCUMENTS_DISK)
                 ->directory(GeneralMeeting::MINUTES_DIRECTORY)
                 ->visibility('private')
@@ -137,39 +148,39 @@ class GeneralMeetingResource extends Resource
                 ->columns(4)
                 ->columnSpanFull()
                 ->schema([
-                    TextEntry::make('starts_at')->label('Starts at')->dateTime('l j F Y, H:i'),
-                    TextEntry::make('location')->placeholder('-'),
+                    TextEntry::make('starts_at')->label(__('Starts at'))->dateTime('l j F Y, H:i'),
+                    TextEntry::make('location')->label(__('Location'))->placeholder('-'),
                     TextEntry::make('present')
-                        ->label('Members in the room now')
+                        ->label(__('Members in the room now'))
                         ->state(fn (GeneralMeeting $record) => $record->tally()['present'])
                         ->helperText(fn (GeneralMeeting $record) => $record->tally()['voters'].' with voting rights, '.$record->tally()['others'].' others without a vote'),
                     TextEntry::make('votes')
-                        ->label('Votes now')
+                        ->label(__('Votes now'))
                         ->state(fn (GeneralMeeting $record) => $record->tally()['votes'])
                         ->helperText(fn (GeneralMeeting $record) => $record->tally()['proxy_votes'].' by proxy, '.$record->tally()['advance_votes'].' in advance by mail'
                             .($record->tally()['advance_present'] ? ' ('.$record->tally()['advance_present'].' of them also here)' : '')),
                     TextEntry::make('attended')
-                        ->label('Members attended at all')
+                        ->label(__('Members attended at all'))
                         ->state(fn (GeneralMeeting $record) => $record->attendances()->where('capacity', AttendanceCapacity::MEMBER)->distinct()->count('user_id')),
                     TextEntry::make('members')
-                        ->label('Members with voting rights')
+                        ->label(__('Members with voting rights'))
                         ->state(fn () => GeneralMeeting::votingMembersCount()),
-                    TextEntry::make('max_proxies_per_member')->label('Most proxies per member')->placeholder('No limit'),
+                    TextEntry::make('max_proxies_per_member')->label(__('Most proxies per member'))->placeholder(__('No limit')),
                     TextEntry::make('advance_voting_email')
-                        ->label('Voting in advance')
+                        ->label(__('Voting in advance'))
                         ->state(fn (GeneralMeeting $record) => $record->advance_voting_open
-                            ? 'By mail to '.$record->advance_voting_email.', from '.$record->advanceVotingOpensAt()->format('j M Y')
-                            : 'Not opened'),
+                            ? __('By mail to :email, from :date', ['email' => $record->advance_voting_email, 'date' => $record->advanceVotingOpensAt()->translatedFormat('j M Y')])
+                            : __('Not opened')),
                     TextEntry::make('electronic_voting_open')
-                        ->label('Voting in the app')
-                        ->state(fn (GeneralMeeting $record) => $record->electronic_voting_open ? 'Open (art. 15.5)' : 'No'),
+                        ->label(__('Voting in the app'))
+                        ->state(fn (GeneralMeeting $record) => $record->electronic_voting_open ? __('Open (art. 15.5)') : __('No')),
                     TextEntry::make('agenda_published_at')
-                        ->label('Agenda for members')
+                        ->label(__('Agenda for members'))
                         ->state(fn (GeneralMeeting $record) => $record->agenda_published_at
-                            ? 'In the app since '.$record->agenda_published_at->format('j M Y, H:i')
-                            : 'Not published'),
-                    TextEntry::make('appeals.name')->label('Appeals on the agenda')->placeholder('None')->listWithLineBreaks(),
-                    TextEntry::make('minutes_name')->label('Minutes')->placeholder('Not uploaded yet'),
+                            ? __('In the app since :date', ['date' => $record->agenda_published_at->translatedFormat('j M Y, H:i')])
+                            : __('Not published')),
+                    TextEntry::make('appeals.name')->label(__('Appeals on the agenda'))->placeholder(__('None'))->listWithLineBreaks(),
+                    TextEntry::make('minutes_name')->label(__('Minutes'))->placeholder(__('Not uploaded yet')),
                 ]),
         ]);
     }
@@ -178,13 +189,13 @@ class GeneralMeetingResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('title')->searchable(),
-                TextColumn::make('starts_at')->label('Date')->dateTime('j M Y, H:i')->sortable(),
+                TextColumn::make('title')->label(__('Title'))->searchable(),
+                TextColumn::make('starts_at')->label(__('Date'))->dateTime('j M Y, H:i')->sortable(),
                 TextColumn::make('attendances_count')
-                    ->label('Attended')
+                    ->label(__('Attended'))
                     ->state(fn (GeneralMeeting $record) => $record->attendances()->where('capacity', AttendanceCapacity::MEMBER)->distinct()->count('user_id')),
-                TextColumn::make('proxies_count')->label('Proxies')->counts('proxies'),
-                IconColumn::make('minutes_path')->label('Minutes')->boolean(),
+                TextColumn::make('proxies_count')->label(__('Proxies'))->counts('proxies'),
+                IconColumn::make('minutes_path')->label(__('Minutes'))->boolean(),
             ])
             ->defaultSort('starts_at', 'desc')
             ->recordActions([

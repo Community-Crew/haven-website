@@ -85,7 +85,7 @@
             <select class="mc__select" wire:model.live="target" aria-label="Activity or meeting">
                 <option value="">Only check the pass</option>
                 @if ($meetings = $this->meetingOptions())
-                    <optgroup label="General meeting (in and out)">
+                    <optgroup label="{{ __('General meeting (in and out)') }}">
                         @foreach ($meetings as $id => $label)
                             <option value="meeting:{{ $id }}">ALV: {{ $label }}</option>
                         @endforeach
@@ -123,40 +123,40 @@
             @endphp
             <section @class(['mc__checkin', "mc__result--{$meetingTone}"]) role="status" wire:key="meeting-{{ $this->checkedCount }}">
                 @switch($meetingScan['result'])
-                    @case('arrived') Arrived at {{ now()->format('H:i') }} @break
-                    @case('left') Left at {{ now()->format('H:i') }} @break
-                    @case('already_arrived') Just scanned in @break
-                    @case('already_left') Just scanned out @break
-                    @case('not_member') Not a member: not recorded @break
-                    @case('suspended') Suspended member: no access @break
-                    @default Not recorded
+                    @case('arrived') {{ __('Arrived at :time', ['time' => now()->format('H:i')]) }} @break
+                    @case('left') {{ __('Left at :time', ['time' => now()->format('H:i')]) }} @break
+                    @case('already_arrived') {{ __('Just scanned in') }} @break
+                    @case('already_left') {{ __('Just scanned out') }} @break
+                    @case('not_member') {{ __('Not a member: not recorded') }} @break
+                    @case('suspended') {{ __('Suspended member: no access') }} @break
+                    @default {{ __('Not recorded') }}
                 @endswitch
                 @if (in_array($meetingScan['result'], ['arrived', 'already_arrived'], true))
                     <div class="mc__answers">
                         @if ($meetingScan['capacity'] === 'appeal')
-                            Suspended: only here for their appeal, no vote
+                            {{ __('Suspended: only here for their appeal, no vote') }}
                         @else
-                            {{ $meetingScan['has_voting_rights'] ? 'Can vote' : 'No voting rights' }}
+                            {{ $meetingScan['has_voting_rights'] ? __('Can vote') : __('No voting rights') }}
                             @if ($meetingScan['proxies_for'])
-                                · votes by proxy for {{ implode(', ', $meetingScan['proxies_for']) }}
+                                · {{ __('votes by proxy for :names', ['names' => implode(', ', $meetingScan['proxies_for'])]) }}
                             @endif
                         @endif
                     </div>
                     @if ($meetingScan['voted_in_advance'])
                         <div class="mc__answers">
-                            Voted in advance by mail: those votes stand.
+                            {{ __('Voted in advance by mail: those votes stand.') }}
                             @if ($meetingScan['advance_items'] ?? [])
-                                Not again on: {{ implode(', ', $meetingScan['advance_items']) }}.
+                                {{ __('Not again on: :items.', ['items' => implode(', ', $meetingScan['advance_items'])]) }}
                             @else
-                                They don't vote again on the items in their mail.
+                                {{ __("They don't vote again on the items in their mail.") }}
                             @endif
                         </div>
                     @endif
                 @endif
                 <div class="mc__answers">
-                    In the room: {{ $meetingScan['tally']['present'] }} · votes: {{ $meetingScan['tally']['votes'] }}
+                    {{ __('In the room: :present · votes: :votes', ['present' => $meetingScan['tally']['present'], 'votes' => $meetingScan['tally']['votes']]) }}
                     @if ($meetingScan['tally']['proxy_votes'] || $meetingScan['tally']['advance_votes'])
-                        ({{ $meetingScan['tally']['proxy_votes'] }} by proxy, {{ $meetingScan['tally']['advance_votes'] }} in advance by mail)
+                        ({{ __(':proxies by proxy, :mail in advance by mail', ['proxies' => $meetingScan['tally']['proxy_votes'], 'mail' => $meetingScan['tally']['advance_votes']]) }})
                     @endif
                 </div>
             </section>
@@ -207,7 +207,7 @@
                     @endif
                 @endif
                 @if ($result['member']['photo_url'] ?? null)
-                    <img class="mc__photo" src="{{ $result['member']['photo_url'] }}" alt="Photo of {{ $result['member']['name'] }}">
+                    <img class="mc__photo" src="{{ $result['member']['photo_url'] }}" alt="{{ __('Photo of :name', ['name' => $result['member']['name']]) }}">
                 @endif
                 @if ($result['member'])
                     <div class="mc__name">{{ $result['member']['name'] }}</div>

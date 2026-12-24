@@ -21,12 +21,12 @@ enum AttendanceCapacity: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::MEMBER => 'Member',
-            self::APPEAL => 'Suspended, for their appeal',
-            self::BOARD => 'Board member (not a member)',
-            self::ADVISORY_COUNCIL => 'Advisory council',
-            self::FINANCIAL_COMMITTEE => 'Financial committee',
-            self::GUEST => 'Guest admitted by the board',
+            self::MEMBER => __('Member'),
+            self::APPEAL => __('Suspended, for their appeal'),
+            self::BOARD => __('Board member (not a member)'),
+            self::ADVISORY_COUNCIL => __('Advisory council'),
+            self::FINANCIAL_COMMITTEE => __('Financial committee'),
+            self::GUEST => __('Guest admitted by the board'),
         };
     }
 

@@ -44,7 +44,10 @@ class AdvanceVotesRelationManager extends RelationManager
 {
     protected static string $relationship = 'advanceVotes';
 
-    protected static ?string $title = 'Votes in advance';
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return __('Votes in advance');
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
@@ -61,7 +64,7 @@ class AdvanceVotesRelationManager extends RelationManager
     {
         return $schema->components([
             Select::make('user_id')
-                ->label('Member')
+                ->label(__('Member'))
                 ->searchable()
                 ->getSearchResultsUsing(fn (string $search) => GeneralMeetingResource::memberOptions($search, votingOnly: true))
                 ->getOptionLabelUsing(fn ($value) => ($user = User::find($value)) ? GeneralMeetingResource::memberLabel($user) : null)
@@ -75,13 +78,13 @@ class AdvanceVotesRelationManager extends RelationManager
                     }
                 }),
             DateTimePicker::make('received_at')
-                ->label('Mail received at')
+                ->label(__('Mail received at'))
                 ->seconds(false)
                 ->default(now())
                 ->required(),
-            ProxiesRelationManager::documentUpload('The mail', 'Save the mail (.eml, or as PDF) so the votes in it can be counted and checked later.'),
-            Section::make('What they voted')
-                ->description('Per item, as in the mail. Leave an item empty if the mail says nothing about it: then they didn\'t vote on it. Once an item has been voted on at the meeting, its choice is locked.')
+            ProxiesRelationManager::documentUpload(__('The mail'), __('Save the mail (.eml, or as PDF) so the votes in it can be counted and checked later.')),
+            Section::make(__('What they voted'))
+                ->description(__('Per item, as in the mail. Leave an item empty if the mail says nothing about it: then they didn\'t vote on it. Once an item has been voted on at the meeting, its choice is locked.'))
                 ->schema(fn () => $this->choiceFields())
                 ->visible(fn () => $this->votedItems()->isNotEmpty())
                 ->columns(2)
@@ -174,33 +177,33 @@ class AdvanceVotesRelationManager extends RelationManager
             ->modifyQueryUsing(fn (Builder $query) => $query->with('user'))
             ->defaultSort('received_at')
             ->description(fn () => $this->getOwnerRecord()->advance_voting_email
-                ? 'Sent to '.$this->getOwnerRecord()->advance_voting_email.'. Counted from '.$this->getOwnerRecord()->advanceVotingOpensAt()->format('j M Y').' until the meeting starts.'
+                ? __('Sent to :email. Counted from :date until the meeting starts.', ['email' => $this->getOwnerRecord()->advance_voting_email, 'date' => $this->getOwnerRecord()->advanceVotingOpensAt()->translatedFormat('j M Y')])
                 : null)
             ->columns([
-                TextColumn::make('user.name')->label('Member')->searchable(),
-                TextColumn::make('received_at')->label('Received')->dateTime('j M Y, H:i'),
+                TextColumn::make('user.name')->label(__('Member'))->searchable(),
+                TextColumn::make('received_at')->label(__('Received'))->dateTime('j M Y, H:i'),
                 IconColumn::make('document_path')
-                    ->label('Mail saved')
+                    ->label(__('Mail saved'))
                     ->boolean()
                     ->state(fn (GeneralMeetingAdvanceVote $record) => $record->document_path !== null),
                 TextColumn::make('choices_count')
-                    ->label('Items voted on')
+                    ->label(__('Items voted on'))
                     ->counts('choices'),
                 IconColumn::make('present')
-                    ->label('Also in the room')
+                    ->label(__('Also in the room'))
                     ->boolean()
-                    ->tooltip('Their mailed votes still stand (art. 15.6). Don\'t let them vote again on what the mail covers.')
+                    ->tooltip(__('Their mailed votes still stand (art. 15.6). Don\'t let them vote again on what the mail covers.'))
                     ->state(fn (GeneralMeetingAdvanceVote $record) => in_array($record->user_id, $present(), true)),
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Record votes received')
+                    ->label(__('Record votes received'))
                     ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()) && $this->getOwnerRecord()->advance_voting_open)
                     ->using(fn (array $data) => $this->saveVote(null, $data)),
             ])
             ->recordActions([
                 Action::make('download')
-                    ->label('Download')
+                    ->label(__('Download'))
                     ->icon(Heroicon::ArrowDownTray)
                     ->color('gray')
                     ->visible(fn (GeneralMeetingAdvanceVote $record) => $record->document_path !== null)

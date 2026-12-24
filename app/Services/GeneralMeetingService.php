@@ -96,7 +96,7 @@ class GeneralMeetingService
         [$capacity, $membership] = $this->admission($meeting, $user);
 
         if ($capacity === null) {
-            throw new InvalidArgumentException("{$user->name} isn't an active member, and no appeal of theirs is on this meeting's agenda.");
+            throw new InvalidArgumentException(__(":name isn't an active member, and no appeal of theirs is on this meeting's agenda.", ['name' => $user->name]));
         }
 
         $open = $meeting->attendances()->where('user_id', $user->id)->whereNull('left_at')->first();
@@ -112,13 +112,13 @@ class GeneralMeetingService
     public function joinRemotely(GeneralMeeting $meeting, User $user): GeneralMeetingAttendance
     {
         if (! $meeting->remoteAttendanceIsOpen()) {
-            throw new InvalidArgumentException('Taking part online isn\'t open for this meeting right now.');
+            throw new InvalidArgumentException(__('Taking part online isn\'t open for this meeting right now.'));
         }
 
         [$capacity, $membership] = $this->admission($meeting, $user);
 
         if ($capacity === null) {
-            throw new InvalidArgumentException('Only members can take part.');
+            throw new InvalidArgumentException(__('Only members can take part.'));
         }
 
         return DB::transaction(function () use ($meeting, $user, $capacity, $membership) {
@@ -147,11 +147,11 @@ class GeneralMeetingService
     public function arriveOther(GeneralMeeting $meeting, AttendanceCapacity $capacity, ?User $user, ?string $guestName, ?User $recordedBy = null): GeneralMeetingAttendance
     {
         if (in_array($capacity, [AttendanceCapacity::MEMBER, AttendanceCapacity::APPEAL], true)) {
-            throw new InvalidArgumentException('Members and appeals are checked in as such.');
+            throw new InvalidArgumentException(__('Members and appeals are checked in as such.'));
         }
 
         if (! $user && blank($guestName)) {
-            throw new InvalidArgumentException('Pick an account or fill in a name.');
+            throw new InvalidArgumentException(__('Pick an account or fill in a name.'));
         }
 
         return $meeting->attendances()->create([
@@ -178,39 +178,39 @@ class GeneralMeetingService
     public function proxyProblem(GeneralMeeting $meeting, User $grantor, User $proxy, ?GeneralMeetingProxy $ignore = null): ?string
     {
         if ($grantor->is($proxy)) {
-            return 'A member can\'t be their own proxy.';
+            return __('A member can\'t be their own proxy.');
         }
 
         if (! $this->passes->activeMembership($grantor)?->has_voting_rights) {
-            return "{$grantor->name} has no voting rights to give.";
+            return __(':name has no voting rights to give.', ['name' => $grantor->name]);
         }
 
         if (! $this->passes->activeMembership($proxy)?->has_voting_rights) {
-            return "{$proxy->name} has no voting rights, so can't vote for someone else either.";
+            return __(":name has no voting rights, so can't vote for someone else either.", ['name' => $proxy->name]);
         }
 
         if ($meeting->advanceVotes()->where('user_id', $grantor->id)->exists()) {
-            return "{$grantor->name} already voted in advance by mail.";
+            return __(':name already voted in advance by mail.', ['name' => $grantor->name]);
         }
 
         $others = $meeting->proxies()->when($ignore, fn ($query) => $query->whereKeyNot($ignore->getKey()));
 
         if ((clone $others)->where('grantor_id', $grantor->id)->exists()) {
-            return "{$grantor->name} already gave a proxy for this meeting.";
+            return __(':name already gave a proxy for this meeting.', ['name' => $grantor->name]);
         }
 
         if ((clone $others)->where('grantor_id', $proxy->id)->exists()) {
-            return "{$proxy->name} gave a proxy themselves for this meeting.";
+            return __(':name gave a proxy themselves for this meeting.', ['name' => $proxy->name]);
         }
 
         if ((clone $others)->where('proxy_id', $grantor->id)->exists()) {
-            return "{$grantor->name} already votes for someone else at this meeting.";
+            return __(':name already votes for someone else at this meeting.', ['name' => $grantor->name]);
         }
 
         $max = $meeting->max_proxies_per_member;
 
         if ($max !== null && (clone $others)->where('proxy_id', $proxy->id)->count() >= $max) {
-            return "{$proxy->name} already holds {$max} ".($max === 1 ? 'proxy' : 'proxies').', the most allowed.';
+            return trans_choice(':name already holds :count proxy, the most allowed.|:name already holds :count proxies, the most allowed.', $max, ['name' => $proxy->name]);
         }
 
         return null;
@@ -223,29 +223,29 @@ class GeneralMeetingService
     public function advanceVoteProblem(GeneralMeeting $meeting, User $user, Carbon $receivedAt, ?GeneralMeetingAdvanceVote $ignore = null): ?string
     {
         if (! $meeting->advance_voting_open) {
-            return 'Voting in advance isn\'t open for this meeting. The board has to open it in writing first (art. 15.6).';
+            return __('Voting in advance isn\'t open for this meeting. The board has to open it in writing first (art. 15.6).');
         }
 
         if (! $this->passes->activeMembership($user)?->has_voting_rights) {
-            return "{$user->name} has no voting rights.";
+            return __(':name has no voting rights.', ['name' => $user->name]);
         }
 
         if ($receivedAt->lt($meeting->advanceVotingOpensAt())) {
-            return 'Received too early: votes in advance count from '.$meeting->advanceVotingOpensAt()->format('j F Y').' (30 days before the meeting).';
+            return __('Received too early: votes in advance count from :date (30 days before the meeting).', ['date' => $meeting->advanceVotingOpensAt()->translatedFormat('j F Y')]);
         }
 
         if ($receivedAt->gt($meeting->starts_at)) {
-            return 'Received after the meeting started.';
+            return __('Received after the meeting started.');
         }
 
         $others = $meeting->advanceVotes()->when($ignore, fn ($query) => $query->whereKeyNot($ignore->getKey()));
 
         if ((clone $others)->where('user_id', $user->id)->exists()) {
-            return "{$user->name}'s votes in advance are already recorded.";
+            return __(":name's votes in advance are already recorded.", ['name' => $user->name]);
         }
 
         if ($meeting->proxies()->where('grantor_id', $user->id)->exists()) {
-            return "{$user->name} gave a proxy for this meeting. Remove that first, or the vote counts twice.";
+            return __(':name gave a proxy for this meeting. Remove that first, or the vote counts twice.', ['name' => $user->name]);
         }
 
         return null;

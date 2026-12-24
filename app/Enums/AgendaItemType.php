@@ -19,11 +19,11 @@ enum AgendaItemType: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::INFO => 'No vote (information, discussion)',
-            self::PROPOSAL => 'Proposal (majority)',
-            self::STATUTE_AMENDMENT => 'Statute amendment (2/3, art. 19)',
-            self::DISSOLUTION => 'Dissolution (2/3, art. 20)',
-            self::ELECTION => 'Election of a person (art. 17.5)',
+            self::INFO => __('No vote (information, discussion)'),
+            self::PROPOSAL => __('Proposal (majority)'),
+            self::STATUTE_AMENDMENT => __('Statute amendment (2/3, art. 19)'),
+            self::DISSOLUTION => __('Dissolution (2/3, art. 20)'),
+            self::ELECTION => __('Election of a person (art. 17.5)'),
         };
     }
 

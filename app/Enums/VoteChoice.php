@@ -13,9 +13,9 @@ enum VoteChoice: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::FOR => 'For',
-            self::AGAINST => 'Against',
-            self::BLANK => 'Blank',
+            self::FOR => __('For'),
+            self::AGAINST => __('Against'),
+            self::BLANK => __('Blank'),
         };
     }
 }

@@ -380,7 +380,7 @@ it('lets members vote in the app, once per vote and proxy, and adds paper votes'
 
     expect($this->voting->totals($ballot->fresh()))->toMatchArray(['for' => 2, 'against' => 2])
         ->and($ballot->fresh()->outcome)->toBe(BallotOutcome::REJECTED)
-        ->and(fn () => $this->voting->closeElectronic($ballot->fresh()))->toThrow(InvalidArgumentException::class, 'already closed');
+        ->and(fn () => $this->voting->closeElectronic($ballot->fresh()))->toThrow(InvalidArgumentException::class);
 });
 
 it('keeps a secret vote in the app apart from who cast it', function () {
@@ -445,4 +445,62 @@ it('opens and closes a vote in the app from the agenda tab', function () {
 
     expect($item->lastBallot()->outcome)->toBe(BallotOutcome::ADOPTED)
         ->and($item->lastBallot()->method)->toBe(BallotMethod::ELECTRONIC);
+});
+
+it('answers members in their own language', function () {
+    $this->meeting->update(['electronic_voting_open' => true]);
+    [$anna] = voters(1);
+    $ballot = $this->voting->open(item(), BallotMethod::ELECTRONIC);
+    $this->voting->cast($ballot, $anna, (string) $anna->id, 'for');
+
+    $anna->forceFill(['locale' => 'nl'])->save();
+    $this->actingAs($anna)->postJson("/api/v1/general-meeting-ballots/{$ballot->id}/votes", ['slot' => (string) $anna->id, 'choice' => 'for'])
+        ->assertStatus(422)
+        ->assertJsonPath('message', 'Die stem is al uitgebracht.');
+
+    $anna->forceFill(['locale' => 'en'])->save();
+    $this->actingAs($anna->fresh())->postJson("/api/v1/general-meeting-ballots/{$ballot->id}/votes", ['slot' => (string) $anna->id, 'choice' => 'for'])
+        ->assertJsonPath('message', 'That vote is in already.');
+});
+
+it('shows the general meeting admin in Dutch for an admin who switched to it', function () {
+    $board = votingBoard();
+    $board->forceFill(['admin_locale' => 'nl'])->save();
+    item();
+
+    $this->actingAs($board);
+    app()->setLocale('nl');
+
+    Livewire::test(AgendaItemsRelationManager::class, ['ownerRecord' => $this->meeting, 'pageClass' => ViewGeneralMeeting::class])
+        ->assertSee('Punt toevoegen')
+        ->assertSee('Voorstel (meerderheid)');
+
+    expect($this->voting->summary($this->voting->record($this->voting->open(item(), BallotMethod::ACCLAMATION), [])))->toBe('Aangenomen bij acclamatie');
+});
+
+it('has a Dutch translation for every text of the general meetings', function () {
+    $nl = json_decode(file_get_contents(lang_path('nl.json')), true);
+    $files = [
+        ...glob(app_path('Filament/Resources/GeneralMeetings/{,*/}*.php'), GLOB_BRACE),
+        app_path('Services/GeneralMeetingService.php'),
+        app_path('Services/GeneralMeetingVotingService.php'),
+        app_path('Filament/Support/PhotoActions.php'),
+        ...array_map(fn ($enum) => app_path("Enums/{$enum}.php"), ['AttendanceCapacity', 'AgendaItemType', 'BallotMethod', 'VoteChoice', 'BallotOutcome']),
+        resource_path('views/filament/pages/check-member-card.blade.php'),
+    ];
+
+    $missing = [];
+
+    foreach ($files as $file) {
+        preg_match_all('/(?:__|trans_choice)\((?:\'((?:[^\'\\\\]|\\\\.)*)\'|"((?:[^"\\\\]|\\\\.)*)")/', file_get_contents($file), $matches, PREG_SET_ORDER);
+
+        foreach ($matches as $match) {
+            $key = stripslashes($match[2] ?? '' ?: $match[1]);
+            if (! array_key_exists($key, $nl)) {
+                $missing[] = basename($file).': '.$key;
+            }
+        }
+    }
+
+    expect($missing)->toBe([]);
 });

@@ -190,3 +190,17 @@ it('puts general meetings in the board workspace', function () {
         ->assertOk()
         ->assertSeeInOrder(['haven-workspace-tab is-active', 'ALV'], false);
 });
+
+it('switches the admin language from the user menu and back', function () {
+    $user = adminUiUser(superAdmin: true);
+
+    $this->get(adminUiBase().'/')->assertOk()->assertSee('Naar Nederlands');
+
+    $this->from(adminUiBase().'/reservations')
+        ->post(adminUiBase().'/language')
+        ->assertRedirect(adminUiBase().'/reservations');
+
+    expect($user->fresh()->admin_locale)->toBe('nl');
+
+    $this->actingAs($user->fresh())->get(adminUiBase().'/')->assertSee('Switch to English');
+});
