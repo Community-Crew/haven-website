@@ -143,7 +143,14 @@
                         @endif
                     </div>
                     @if ($meetingScan['voted_in_advance'])
-                        <div class="mc__answers">Voted in advance by mail: those votes stand. They don't vote again on the items in their mail.</div>
+                        <div class="mc__answers">
+                            Voted in advance by mail: those votes stand.
+                            @if ($meetingScan['advance_items'] ?? [])
+                                Not again on: {{ implode(', ', $meetingScan['advance_items']) }}.
+                            @else
+                                They don't vote again on the items in their mail.
+                            @endif
+                        </div>
                     @endif
                 @endif
                 <div class="mc__answers">

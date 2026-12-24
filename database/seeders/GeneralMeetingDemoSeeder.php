@@ -2,12 +2,16 @@
 
 namespace Database\Seeders;
 
+use App\Enums\AgendaItemType;
 use App\Enums\AttendanceCapacity;
+use App\Enums\BallotMethod;
 use App\Enums\MembershipStatus;
+use App\Enums\VoteChoice;
 use App\Models\GeneralMeeting;
 use App\Models\Membership;
 use App\Models\MemberType;
 use App\Models\User;
+use App\Services\GeneralMeetingVotingService;
 use App\Services\MemberCardService;
 use Illuminate\Database\Seeder;
 use RuntimeException;
@@ -97,8 +101,29 @@ class GeneralMeetingDemoSeeder extends Seeder
         $meeting->proxies()->create(['grantor_id' => $users['eva']->id, 'proxy_id' => $users['bram']->id]);
         $meeting->proxies()->create(['grantor_id' => $users['femke']->id, 'proxy_id' => $users['bram']->id]);
 
-        // Gijs mailed his votes three days ago.
-        $meeting->advanceVotes()->create(['user_id' => $users['gijs']->id, 'received_at' => now()->subDays(3)]);
+        // The agenda, published: one of each kind of item.
+        $meeting->update(['agenda_published_at' => now()->subDays(8)]);
+        $meeting->agendaItems()->create(['position' => 1, 'title' => 'Opening en mededelingen', 'type' => AgendaItemType::INFO]);
+        $minutes = $meeting->agendaItems()->create(['position' => 2, 'title' => 'Notulen vorige ALV vaststellen', 'type' => AgendaItemType::PROPOSAL]);
+        $budget = $meeting->agendaItems()->create(['position' => 3, 'title' => 'Begroting 2027', 'type' => AgendaItemType::PROPOSAL, 'description' => 'Het bestuur stelt de begroting voor 2027 voor.']);
+        $meeting->agendaItems()->create(['position' => 4, 'title' => 'Statutenwijziging: digitaal stemmen', 'type' => AgendaItemType::STATUTE_AMENDMENT, 'description' => 'Art. 17.7 aanvullen zodat de voorzitter elektronisch stemmen kan toestaan.']);
+        $election = $meeting->agendaItems()->create(['position' => 5, 'title' => 'Verkiezing penningmeester', 'type' => AgendaItemType::ELECTION]);
+        $meeting->agendaItems()->create(['position' => 6, 'title' => 'Rondvraag en sluiting', 'type' => AgendaItemType::INFO]);
+
+        foreach (['daan' => 'Daan Mulder', 'hanna' => 'Hanna de Vries', 'outsider' => 'Kandidaat van buiten'] as $key => $name) {
+            $election->candidates()->create(['user_id' => isset($users[$key]) ? $users[$key]->id : null, 'name' => $name, 'position' => $election->candidates()->count()]);
+        }
+
+        // Gijs mailed his votes three days ago: on the budget and the election.
+        $mailed = $meeting->advanceVotes()->create(['user_id' => $users['gijs']->id, 'received_at' => now()->subDays(3)]);
+        $mailed->choices()->create(['agenda_item_id' => $budget->id, 'choice' => VoteChoice::FOR]);
+        $mailed->choices()->create(['agenda_item_id' => $election->id, 'candidate_id' => $election->candidates()->where('name', 'Daan Mulder')->value('id')]);
+
+        // The minutes were already adopted, by acclamation.
+        app(GeneralMeetingVotingService::class)->record(
+            app(GeneralMeetingVotingService::class)->open($minutes, BallotMethod::ACCLAMATION),
+            [],
+        );
 
         // Anna is in already; Chloé came and went.
         $meeting->attendances()->create([

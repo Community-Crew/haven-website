@@ -1,0 +1,464 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\AgendaItemType;
+use App\Enums\BallotMethod;
+use App\Enums\BallotOutcome;
+use App\Enums\VoteChoice;
+use App\Models\GeneralMeeting;
+use App\Models\GeneralMeetingAgendaItem;
+use App\Models\GeneralMeetingBallot;
+use App\Models\GeneralMeetingCandidate;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * Votes on a general meeting's agenda, by the statutes:
+ *
+ * - a decision needs an absolute majority of the votes cast (17.3); blank
+ *   and invalid votes don't count as cast (17.4); a tie rejects (17.6);
+ * - a statute change or dissolution needs two thirds of the votes cast,
+ *   with two thirds of the members present or represented - except at the
+ *   second meeting on it (19.3, 20.1);
+ * - an election needs an absolute majority; without one there's a second
+ *   vote, then revotes that each drop the candidate with the fewest votes
+ *   (lot decides between equals), until someone has the majority or two
+ *   tie, when lot decides who's elected (17.5);
+ * - votes sent in advance by mail count as cast at the meeting, also in
+ *   a revote (15.6, 17.2) - in an election round only while their
+ *   candidate is still in it.
+ *
+ * Who could vote is frozen when a ballot opens, from the live tally.
+ */
+class GeneralMeetingVotingService
+{
+    public function open(GeneralMeetingAgendaItem $item, BallotMethod $method, ?User $by = null): GeneralMeetingBallot
+    {
+        if (! $item->type->isVoted()) {
+            throw new InvalidArgumentException('This item has no vote.');
+        }
+
+        if ($item->openBallot()) {
+            throw new InvalidArgumentException('A vote on this item is already open.');
+        }
+
+        $last = $item->lastBallot();
+
+        if ($last?->outcome === BallotOutcome::LOT_NEEDED) {
+            throw new InvalidArgumentException('Record the drawing of lots first.');
+        }
+
+        if ($item->type === AgendaItemType::ELECTION) {
+            if ($last?->outcome === BallotOutcome::ELECTED) {
+                throw new InvalidArgumentException('Someone is already elected on this item.');
+            }
+
+            $candidates = $last ? $this->nextCandidateIds($last) : $item->candidates()->pluck('id')->all();
+
+            if ($candidates === []) {
+                throw new InvalidArgumentException('Add the candidates first.');
+            }
+
+            if ($method === BallotMethod::ACCLAMATION && count($candidates) !== 1) {
+                throw new InvalidArgumentException('Acclamation only works with one candidate.');
+            }
+        }
+
+        $meeting = $item->generalMeeting;
+        $tally = $meeting->tally();
+
+        return $item->ballots()->create([
+            'round' => ($last?->round ?? 0) + 1,
+            'method' => $method,
+            'candidate_ids' => $candidates ?? null,
+            'eligible_votes' => $tally['votes'],
+            'present_members' => $tally['present'],
+            'represented_members' => $tally['present'] + $tally['proxy_votes'],
+            'members_total' => GeneralMeeting::votingMembersCount(),
+            'opened_at' => now(),
+            'recorded_by' => $by?->id,
+        ]);
+    }
+
+    /**
+     * Records the room's numbers - for, against, blank, invalid, or votes
+     * per candidate id for an election - and decides. Votes by mail are
+     * added on top; they aren't part of $room.
+     *
+     * @param  array{for?: int, against?: int, blank?: int, invalid?: int, candidates?: array<int|string, int>}  $room
+     */
+    public function record(GeneralMeetingBallot $ballot, array $room, ?User $by = null): GeneralMeetingBallot
+    {
+        $this->assertOpen($ballot);
+        $isElection = $ballot->agendaItem->type === AgendaItemType::ELECTION;
+
+        $room = [
+            'for' => $isElection ? null : (int) ($room['for'] ?? 0),
+            'against' => $isElection ? null : (int) ($room['against'] ?? 0),
+            'blank' => (int) ($room['blank'] ?? 0),
+            'invalid' => (int) ($room['invalid'] ?? 0),
+            'candidates' => $isElection
+                ? collect($ballot->candidate_ids)->mapWithKeys(fn (int $id) => [$id => (int) ($room['candidates'][$id] ?? 0)])->all()
+                : null,
+        ];
+
+        $inRoom = $room['blank'] + $room['invalid'] + ($isElection ? array_sum($room['candidates']) : $room['for'] + $room['against']);
+        $max = $this->maxRoomVotes($ballot);
+
+        if ($ballot->method !== BallotMethod::ACCLAMATION && $inRoom > $max) {
+            throw new InvalidArgumentException("That's {$inRoom} votes in the room, but only {$max} could be cast there (the rest came by mail).");
+        }
+
+        return $this->close($ballot, $room, $by);
+    }
+
+    /**
+     * A roll call: per voter (and per proxy they hold) what they voted.
+     * Keys are "<voter id>" for their own vote and "<voter id>:<grantor id>"
+     * for a proxy; values a VoteChoice value or "candidate:<id>". Missing
+     * ones simply didn't vote.
+     *
+     * @param  array<string, string|null>  $votes
+     */
+    public function recordRollCall(GeneralMeetingBallot $ballot, array $votes, ?User $by = null): GeneralMeetingBallot
+    {
+        $this->assertOpen($ballot);
+        $allowed = collect($this->rollCallSlots($ballot))->keyBy('key');
+        $isElection = $ballot->agendaItem->type === AgendaItemType::ELECTION;
+
+        return DB::transaction(function () use ($ballot, $votes, $allowed, $isElection, $by) {
+            $room = ['for' => 0, 'against' => 0, 'blank' => 0, 'invalid' => 0, 'candidates' => array_fill_keys($ballot->candidate_ids ?? [], 0)];
+
+            foreach (array_filter($votes, 'filled') as $key => $value) {
+                $slot = $allowed->get((string) $key) ?? throw new InvalidArgumentException("{$key} can't vote in this ballot.");
+                $candidate = str_starts_with($value, 'candidate:') ? (int) substr($value, 10) : null;
+                $choice = $candidate ? null : VoteChoice::from($value);
+
+                if ($candidate !== null && ! array_key_exists($candidate, $room['candidates'])) {
+                    throw new InvalidArgumentException('That candidate isn\'t on this ballot.');
+                }
+
+                if ($isElection && $choice !== null && $choice !== VoteChoice::BLANK) {
+                    throw new InvalidArgumentException('In an election, vote for a candidate or blank.');
+                }
+
+                $ballot->votes()->create([
+                    'voter_id' => $slot['voter_id'],
+                    'on_behalf_of_id' => $slot['on_behalf_of_id'],
+                    'choice' => $choice,
+                    'candidate_id' => $candidate,
+                ]);
+
+                $candidate !== null ? $room['candidates'][$candidate]++ : $room[$choice->value]++;
+            }
+
+            if ($isElection) {
+                $room['for'] = $room['against'] = null;
+            } else {
+                $room['candidates'] = null;
+            }
+
+            return $this->close($ballot, $room, $by);
+        });
+    }
+
+    /**
+     * Who can vote in a roll call: every member with a vote in the room
+     * (unless they voted by mail already), and once more for each proxy
+     * they hold for a member who isn't here.
+     *
+     * @return list<array{key: string, voter_id: int, on_behalf_of_id: int|null, label: string}>
+     */
+    public function rollCallSlots(GeneralMeetingBallot $ballot): array
+    {
+        $meeting = $ballot->agendaItem->generalMeeting;
+        $present = $meeting->presentUserIds();
+        $mailed = $this->mailedVoterIds($ballot);
+        $voters = User::query()
+            ->whereIn('id', $meeting->attendances()->whereNull('left_at')->where('has_voting_rights', true)->pluck('user_id'))
+            ->whereNotIn('id', $mailed)
+            ->orderBy('name')
+            ->get();
+        $proxies = $meeting->proxies()->whereNotIn('grantor_id', $present)->with('grantor')->get()->groupBy('proxy_id');
+
+        $slots = [];
+
+        foreach ($voters as $voter) {
+            $slots[] = ['key' => (string) $voter->id, 'voter_id' => $voter->id, 'on_behalf_of_id' => null, 'label' => $voter->name];
+
+            foreach ($proxies->get($voter->id, collect()) as $proxy) {
+                if (! in_array($proxy->grantor_id, $mailed, true)) {
+                    $slots[] = ['key' => "{$voter->id}:{$proxy->grantor_id}", 'voter_id' => $voter->id, 'on_behalf_of_id' => $proxy->grantor_id, 'label' => "{$voter->name}, for {$proxy->grantor->name}"];
+                }
+            }
+        }
+
+        return $slots;
+    }
+
+    /**
+     * Settles a tie by lot (art. 17.5): between the last two, $candidate is
+     * elected; otherwise $candidate is the one of the lowest who drops out.
+     */
+    public function recordLot(GeneralMeetingBallot $ballot, GeneralMeetingCandidate $candidate): GeneralMeetingBallot
+    {
+        if ($ballot->outcome !== BallotOutcome::LOT_NEEDED) {
+            throw new InvalidArgumentException('This ballot doesn\'t need lots.');
+        }
+
+        [$mode, $tied] = $this->lot($ballot);
+
+        if (! in_array($candidate->id, $tied, true)) {
+            throw new InvalidArgumentException('Only one of the tied candidates can come out of the lot.');
+        }
+
+        $ballot->update($mode === 'elect'
+            ? ['outcome' => BallotOutcome::ELECTED, 'elected_candidate_id' => $candidate->id, 'decided_by_lot' => true]
+            : ['outcome' => BallotOutcome::NEXT_ROUND, 'eliminated_candidate_id' => $candidate->id, 'decided_by_lot' => true]);
+
+        return $ballot;
+    }
+
+    /**
+     * What the lot is for: 'elect' between the last two, or 'eliminate'
+     * one of those tied for the fewest votes, and who's in it.
+     *
+     * @return array{0: 'elect'|'eliminate', 1: list<int>}
+     */
+    public function lot(GeneralMeetingBallot $ballot): array
+    {
+        $votes = $this->totals($ballot)['candidates'];
+
+        if (count($votes) === 2) {
+            return ['elect', array_keys($votes)];
+        }
+
+        $withVotes = array_filter($votes);
+        $fewest = min($withVotes);
+
+        return ['eliminate', array_keys(array_filter($withVotes, fn (int $count) => $count === $fewest))];
+    }
+
+    /**
+     * The numbers of a ballot: the room's plus those sent by mail, and the
+     * mail part on its own.
+     *
+     * @return array{for: int, against: int, blank: int, invalid: int, candidates: array<int, int>, cast: int, mail: array{for: int, against: int, blank: int, candidates: array<int, int>, voters: int}}
+     */
+    public function totals(GeneralMeetingBallot $ballot): array
+    {
+        $mail = $this->mailTotals($ballot);
+        $candidates = [];
+
+        foreach ($ballot->candidate_ids ?? [] as $id) {
+            $candidates[$id] = (int) ($ballot->room_candidate_votes[$id] ?? 0) + ($mail['candidates'][$id] ?? 0);
+        }
+
+        $for = (int) $ballot->room_for + $mail['for'];
+        $against = (int) $ballot->room_against + $mail['against'];
+
+        return [
+            'for' => $for,
+            'against' => $against,
+            'blank' => (int) $ballot->room_blank + $mail['blank'],
+            'invalid' => (int) $ballot->room_invalid,
+            'candidates' => $candidates,
+            'cast' => $ballot->candidate_ids !== null ? array_sum($candidates) : $for + $against,
+            'mail' => $mail,
+        ];
+    }
+
+    /**
+     * One line for the admin, the app and the minutes.
+     */
+    public function summary(GeneralMeetingBallot $ballot): string
+    {
+        if ($ballot->isOpen()) {
+            return "Round {$ballot->round}: open, {$ballot->eligible_votes} votes in the room or by mail";
+        }
+
+        $outcome = $ballot->outcome->getLabel();
+
+        if ($ballot->method === BallotMethod::ACCLAMATION) {
+            return "{$outcome} by acclamation";
+        }
+
+        $totals = $this->totals($ballot);
+        $mail = $totals['mail']['voters'] ? ", {$totals['mail']['voters']} by mail" : '';
+
+        if ($ballot->candidate_ids !== null) {
+            $names = GeneralMeetingCandidate::query()->whereKey(array_keys($totals['candidates']))->pluck('name', 'id');
+            $line = collect($totals['candidates'])->map(fn (int $count, int $id) => ($names[$id] ?? '?').' '.$count)->join(', ');
+            $who = match ($ballot->outcome) {
+                BallotOutcome::ELECTED => ': '.$ballot->electedCandidate?->name.($ballot->decided_by_lot ? ' (by lot)' : ''),
+                BallotOutcome::NEXT_ROUND => $ballot->eliminatedCandidate ? ', '.$ballot->eliminatedCandidate->name.' drops out'.($ballot->decided_by_lot ? ' (by lot)' : '') : '',
+                default => '',
+            };
+
+            return "Round {$ballot->round}: {$outcome}{$who} ({$line}; {$totals['blank']} blank{$mail})";
+        }
+
+        return "{$outcome}: {$totals['for']} for, {$totals['against']} against, {$totals['blank']} blank{$mail}";
+    }
+
+    /**
+     * Votes the room can still cast: everyone who could vote, minus those
+     * who already did by mail.
+     */
+    private function maxRoomVotes(GeneralMeetingBallot $ballot): int
+    {
+        return max(0, $ballot->eligible_votes - count($this->mailedVoterIds($ballot)));
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function mailedVoterIds(GeneralMeetingBallot $ballot): array
+    {
+        return $ballot->agendaItem->advanceChoices()
+            ->join('general_meeting_advance_votes', 'general_meeting_advance_votes.id', '=', 'general_meeting_advance_choices.advance_vote_id')
+            ->pluck('general_meeting_advance_votes.user_id')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array{for: int, against: int, blank: int, candidates: array<int, int>, voters: int}
+     */
+    private function mailTotals(GeneralMeetingBallot $ballot): array
+    {
+        $choices = $ballot->agendaItem->advanceChoices()->get();
+        $inRound = $ballot->candidate_ids ?? [];
+        $candidates = [];
+        $voters = 0;
+
+        foreach ($choices as $choice) {
+            if ($choice->candidate_id !== null) {
+                // A candidate who dropped out: that vote isn't cast this round.
+                if (in_array($choice->candidate_id, $inRound, true)) {
+                    $candidates[$choice->candidate_id] = ($candidates[$choice->candidate_id] ?? 0) + 1;
+                    $voters++;
+                }
+
+                continue;
+            }
+
+            $voters++;
+        }
+
+        return [
+            'for' => $choices->where('choice', VoteChoice::FOR)->count(),
+            'against' => $choices->where('choice', VoteChoice::AGAINST)->count(),
+            'blank' => $choices->where('choice', VoteChoice::BLANK)->count(),
+            'candidates' => $candidates,
+            'voters' => $voters,
+        ];
+    }
+
+    /**
+     * @param  array{for: int|null, against: int|null, blank: int, invalid: int, candidates: array<int, int>|null}  $room
+     */
+    private function close(GeneralMeetingBallot $ballot, array $room, ?User $by): GeneralMeetingBallot
+    {
+        $ballot->fill([
+            'room_for' => $room['for'],
+            'room_against' => $room['against'],
+            'room_blank' => $room['blank'],
+            'room_invalid' => $room['invalid'],
+            'room_candidate_votes' => $room['candidates'],
+            'closed_at' => now(),
+            'recorded_by' => $by?->id ?? $ballot->recorded_by,
+        ]);
+
+        $ballot->fill($this->decide($ballot))->save();
+
+        return $ballot;
+    }
+
+    /**
+     * @return array{outcome: BallotOutcome, elected_candidate_id?: int|null, eliminated_candidate_id?: int|null}
+     */
+    private function decide(GeneralMeetingBallot $ballot): array
+    {
+        $item = $ballot->agendaItem;
+        $quorumMissed = $item->type->needsQualifiedMajority()
+            && ! $item->is_second_meeting
+            && $ballot->represented_members * 3 < $ballot->members_total * 2;
+
+        if ($ballot->method === BallotMethod::ACCLAMATION) {
+            if ($quorumMissed) {
+                return ['outcome' => BallotOutcome::NO_QUORUM];
+            }
+
+            return $ballot->candidate_ids !== null
+                ? ['outcome' => BallotOutcome::ELECTED, 'elected_candidate_id' => $ballot->candidate_ids[0]]
+                : ['outcome' => BallotOutcome::ADOPTED];
+        }
+
+        $totals = $this->totals($ballot);
+
+        if ($ballot->candidate_ids === null) {
+            if ($quorumMissed) {
+                return ['outcome' => BallotOutcome::NO_QUORUM];
+            }
+
+            $adopted = $item->type->needsQualifiedMajority()
+                ? $totals['cast'] > 0 && $totals['for'] * 3 >= $totals['cast'] * 2
+                : $totals['cast'] < $totals['for'] * 2;
+
+            return ['outcome' => $adopted ? BallotOutcome::ADOPTED : BallotOutcome::REJECTED];
+        }
+
+        $votes = $totals['candidates'];
+
+        foreach ($votes as $id => $count) {
+            if ($count * 2 > $totals['cast']) {
+                return ['outcome' => BallotOutcome::ELECTED, 'elected_candidate_id' => $id];
+            }
+        }
+
+        // The second vote is between everyone again; only revotes drop someone.
+        if ($ballot->round === 1 || $totals['cast'] === 0) {
+            return ['outcome' => BallotOutcome::NEXT_ROUND];
+        }
+
+        if (count($votes) === 2) {
+            return ['outcome' => BallotOutcome::LOT_NEEDED];
+        }
+
+        $withVotes = array_filter($votes);
+        $fewest = array_keys($withVotes, min($withVotes), true);
+
+        return count($fewest) > 1
+            ? ['outcome' => BallotOutcome::LOT_NEEDED]
+            : ['outcome' => BallotOutcome::NEXT_ROUND, 'eliminated_candidate_id' => $fewest[0]];
+    }
+
+    /**
+     * Who's on the next ballot after $last: everyone again after the first
+     * vote; after that only those who got votes, minus whoever dropped out.
+     *
+     * @return list<int>
+     */
+    private function nextCandidateIds(GeneralMeetingBallot $last): array
+    {
+        if ($last->round === 1) {
+            return $last->candidate_ids;
+        }
+
+        $votes = $this->totals($last)['candidates'];
+        $next = array_keys(array_filter($votes, fn (int $count, int $id) => $count > 0 && $id !== $last->eliminated_candidate_id, ARRAY_FILTER_USE_BOTH));
+
+        return $next === [] ? $last->candidate_ids : $next;
+    }
+
+    private function assertOpen(GeneralMeetingBallot $ballot): void
+    {
+        if (! $ballot->isOpen()) {
+            throw new InvalidArgumentException('This vote is already closed.');
+        }
+    }
+}

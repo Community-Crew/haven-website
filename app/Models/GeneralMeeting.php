@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AttendanceCapacity;
+use App\Enums\MembershipStatus;
 use App\Traits\Auditable;
 use App\Traits\HasStoredDocuments;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,6 +55,7 @@ class GeneralMeeting extends Model
         'max_proxies_per_member',
         'advance_voting_open',
         'advance_voting_email',
+        'agenda_published_at',
         'minutes_path',
         'minutes_name',
     ];
@@ -62,6 +64,7 @@ class GeneralMeeting extends Model
         'starts_at' => 'datetime',
         'max_proxies_per_member' => 'integer',
         'advance_voting_open' => 'boolean',
+        'agenda_published_at' => 'datetime',
     ];
 
     public function attendances(): HasMany
@@ -72,6 +75,11 @@ class GeneralMeeting extends Model
     public function proxies(): HasMany
     {
         return $this->hasMany(GeneralMeetingProxy::class);
+    }
+
+    public function agendaItems(): HasMany
+    {
+        return $this->hasMany(GeneralMeetingAgendaItem::class)->orderBy('position')->orderBy('id');
     }
 
     public function advanceVotes(): HasMany
@@ -156,6 +164,21 @@ class GeneralMeeting extends Model
             'advance_present' => $advanceVoters->intersect($present)->count(),
             'votes' => $voters->merge($advanceVoters)->unique()->count() + $proxyVotes,
         ];
+    }
+
+    /**
+     * Every member who could vote right now: "the members" in the two
+     * thirds that must be present or represented for a statute change
+     * (art. 19.3).
+     */
+    public static function votingMembersCount(): int
+    {
+        return User::query()
+            ->whereHas('memberships', fn ($query) => $query
+                ->where('status', MembershipStatus::ACTIVE)
+                ->whereNotNull('member_number')
+                ->where('has_voting_rights', true))
+            ->count();
     }
 
     public function minutesUrl(int $minutes = 15): ?string

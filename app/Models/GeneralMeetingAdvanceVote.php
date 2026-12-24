@@ -6,6 +6,7 @@ use App\Traits\Auditable;
 use App\Traits\HasStoredDocuments;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A member's votes sent in advance by mail (statutes art. 15.6), as the
@@ -37,6 +38,11 @@ class GeneralMeetingAdvanceVote extends Model
     public function generalMeeting(): BelongsTo
     {
         return $this->belongsTo(GeneralMeeting::class);
+    }
+
+    public function choices(): HasMany
+    {
+        return $this->hasMany(GeneralMeetingAdvanceChoice::class, 'advance_vote_id');
     }
 
     public function user(): BelongsTo

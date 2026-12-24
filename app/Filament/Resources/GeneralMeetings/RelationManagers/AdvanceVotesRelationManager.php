@@ -2,9 +2,13 @@
 
 namespace App\Filament\Resources\GeneralMeetings\RelationManagers;
 
+use App\Enums\AgendaItemType;
+use App\Enums\VoteChoice;
 use App\Filament\Resources\GeneralMeetings\GeneralMeetingResource;
 use App\Models\GeneralMeeting;
+use App\Models\GeneralMeetingAdvanceChoice;
 use App\Models\GeneralMeetingAdvanceVote;
+use App\Models\GeneralMeetingAgendaItem;
 use App\Models\User;
 use App\Services\GeneralMeetingService;
 use Closure;
@@ -15,6 +19,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -24,6 +29,8 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Votes sent in advance by mail (statutes art. 15.6), once the board opened
@@ -73,7 +80,90 @@ class AdvanceVotesRelationManager extends RelationManager
                 ->default(now())
                 ->required(),
             ProxiesRelationManager::documentUpload('The mail', 'Save the mail (.eml, or as PDF) so the votes in it can be counted and checked later.'),
+            Section::make('What they voted')
+                ->description('Per item, as in the mail. Leave an item empty if the mail says nothing about it: then they didn\'t vote on it. Once an item has been voted on at the meeting, its choice is locked.')
+                ->schema(fn () => $this->choiceFields())
+                ->visible(fn () => $this->votedItems()->isNotEmpty())
+                ->columns(2)
+                ->columnSpanFull(),
         ]);
+    }
+
+    /**
+     * @return Collection<int, GeneralMeetingAgendaItem>
+     */
+    private function votedItems(): Collection
+    {
+        return $this->getOwnerRecord()->agendaItems()->with('candidates')->get()->filter(fn (GeneralMeetingAgendaItem $item) => $item->type->isVoted())->values();
+    }
+
+    /**
+     * @return list<Select>
+     */
+    private function choiceFields(): array
+    {
+        return $this->votedItems()->map(fn (GeneralMeetingAgendaItem $item) => Select::make("choice_{$item->id}")
+            ->label($item->title)
+            ->options($item->type === AgendaItemType::ELECTION
+                ? [...$item->candidates->mapWithKeys(fn ($candidate) => ["candidate:{$candidate->id}" => $candidate->name])->all(), VoteChoice::BLANK->value => VoteChoice::BLANK->getLabel()]
+                : collect(VoteChoice::cases())->mapWithKeys(fn (VoteChoice $choice) => [$choice->value => $choice->getLabel()])->all())
+            ->disabled(fn () => $item->ballots()->exists())
+            ->dehydrated(fn () => ! $item->ballots()->exists()))->all();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function choicesOf(GeneralMeetingAdvanceVote $vote): array
+    {
+        return $vote->choices()->get()->mapWithKeys(fn (GeneralMeetingAdvanceChoice $choice) => [
+            "choice_{$choice->agenda_item_id}" => $choice->candidate_id ? "candidate:{$choice->candidate_id}" : $choice->choice?->value,
+        ])->all();
+    }
+
+    /**
+     * Saves the per-item choices from the form; items already voted on
+     * aren't in $data (their fields don't dehydrate) and stay as they were.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function saveVote(?GeneralMeetingAdvanceVote $vote, array $data): GeneralMeetingAdvanceVote
+    {
+        $choices = collect($data)->filter(fn ($value, string $key) => str_starts_with($key, 'choice_'));
+        $attributes = collect($data)->reject(fn ($value, string $key) => str_starts_with($key, 'choice_'))->all();
+
+        return DB::transaction(function () use ($vote, $choices, $attributes) {
+            $vote ??= $this->getOwnerRecord()->advanceVotes()->create([...$attributes, 'recorded_by' => auth()->id()]);
+            $vote->wasRecentlyCreated || $vote->update($attributes);
+            $items = $this->votedItems()->keyBy('id');
+
+            foreach ($choices as $key => $value) {
+                $item = $items->get((int) substr($key, 7));
+
+                if (! $item || $item->ballots()->exists()) {
+                    continue;
+                }
+
+                if (blank($value)) {
+                    $vote->choices()->where('agenda_item_id', $item->id)->delete();
+
+                    continue;
+                }
+
+                $candidate = str_starts_with($value, 'candidate:') ? (int) substr($value, 10) : null;
+
+                if ($candidate !== null && ! $item->candidates->contains('id', $candidate)) {
+                    continue;
+                }
+
+                $vote->choices()->updateOrCreate(['agenda_item_id' => $item->id], [
+                    'choice' => $candidate ? null : VoteChoice::from($value),
+                    'candidate_id' => $candidate,
+                ]);
+            }
+
+            return $vote;
+        });
     }
 
     public function table(Table $table): Table
@@ -93,6 +183,9 @@ class AdvanceVotesRelationManager extends RelationManager
                     ->label('Mail saved')
                     ->boolean()
                     ->state(fn (GeneralMeetingAdvanceVote $record) => $record->document_path !== null),
+                TextColumn::make('choices_count')
+                    ->label('Items voted on')
+                    ->counts('choices'),
                 IconColumn::make('present')
                     ->label('Also in the room')
                     ->boolean()
@@ -103,7 +196,7 @@ class AdvanceVotesRelationManager extends RelationManager
                 CreateAction::make()
                     ->label('Record votes received')
                     ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()) && $this->getOwnerRecord()->advance_voting_open)
-                    ->mutateFormDataUsing(fn (array $data) => [...$data, 'recorded_by' => auth()->id()]),
+                    ->using(fn (array $data) => $this->saveVote(null, $data)),
             ])
             ->recordActions([
                 Action::make('download')
@@ -113,7 +206,9 @@ class AdvanceVotesRelationManager extends RelationManager
                     ->visible(fn (GeneralMeetingAdvanceVote $record) => $record->document_path !== null)
                     ->url(fn (GeneralMeetingAdvanceVote $record) => $record->documentUrl('document_path'), shouldOpenInNewTab: true),
                 EditAction::make()
-                    ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord())),
+                    ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
+                    ->mutateRecordDataUsing(fn (array $data, GeneralMeetingAdvanceVote $record) => [...$data, ...self::choicesOf($record)])
+                    ->using(fn (GeneralMeetingAdvanceVote $record, array $data) => $this->saveVote($record, $data)),
                 DeleteAction::make()
                     ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord())),
             ]);

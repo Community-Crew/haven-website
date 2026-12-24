@@ -22,7 +22,8 @@ class GeneralMeetingScanController extends Controller
      * expired for the pass itself. `capacity` is member, or appeal for a
      * suspended member let in for their appeal (art. 6.8, no vote).
      * `voted_in_advance` means they mailed their votes: those stand
-     * (art. 15.6), so they don't vote again on the items in the mail.
+     * (art. 15.6), so they don't vote again on the items in the mail,
+     * listed by title in `advance_items`.
      * `tally` is who's in the room and how many votes there are now,
      * proxies and votes in advance included. `photo_url` is their
      * photo for the board (permission `ViewPhoto:User`).

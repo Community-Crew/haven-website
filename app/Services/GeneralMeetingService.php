@@ -36,7 +36,7 @@ class GeneralMeetingService
     public function __construct(protected MemberCardService $passes) {}
 
     /**
-     * @return array{result: 'arrived'|'left'|'already_arrived'|'already_left'|'not_member'|'suspended'|'invalid'|'expired', capacity: string|null, name: string|null, member_number: int|null, has_voting_rights: bool|null, voted_in_advance: bool, proxies_for: list<string>, photo_url: string|null, tally: array<string, int>}
+     * @return array{result: 'arrived'|'left'|'already_arrived'|'already_left'|'not_member'|'suspended'|'invalid'|'expired', capacity: string|null, name: string|null, member_number: int|null, has_voting_rights: bool|null, voted_in_advance: bool, advance_items: list<string>, proxies_for: list<string>, photo_url: string|null, tally: array<string, int>}
      */
     public function scan(GeneralMeeting $meeting, string $scanned, ?User $scannedBy = null): array
     {
@@ -241,7 +241,7 @@ class GeneralMeetingService
     }
 
     /**
-     * @return array{result: string, capacity: string|null, name: string|null, member_number: int|null, has_voting_rights: bool|null, voted_in_advance: bool, proxies_for: list<string>, photo_url: string|null, tally: array<string, int>}
+     * @return array{result: string, capacity: string|null, name: string|null, member_number: int|null, has_voting_rights: bool|null, voted_in_advance: bool, advance_items: list<string>, proxies_for: list<string>, photo_url: string|null, tally: array<string, int>}
      */
     private function result(GeneralMeeting $meeting, string $result, ?User $user, ?User $viewer, ?AttendanceCapacity $capacity = null): array
     {
@@ -254,6 +254,13 @@ class GeneralMeetingService
             'member_number' => $membership?->member_number ?? ($capacity === AttendanceCapacity::APPEAL ? $user->currentMembership?->member_number : null),
             'has_voting_rights' => $user ? ($membership !== null && (bool) $membership->has_voting_rights) : null,
             'voted_in_advance' => $user !== null && $meeting->advanceVotes()->where('user_id', $user->id)->exists(),
+            // The items their mail covers: they don't vote on those again.
+            'advance_items' => $user
+                ? $meeting->agendaItems()
+                    ->whereHas('advanceChoices.advanceVote', fn ($query) => $query->where('user_id', $user->id))
+                    ->pluck('title')
+                    ->all()
+                : [],
             'proxies_for' => $user
                 ? $meeting->proxies()->where('proxy_id', $user->id)->with('grantor')->get()->map(fn (GeneralMeetingProxy $proxy) => $proxy->grantor->name)->all()
                 : [],
