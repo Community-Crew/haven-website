@@ -36,7 +36,7 @@ class Media extends Model
      * pickers - doing so would detach the photo from its check (destroying
      * the evidence) and could surface it publicly as a cover image.
      */
-    public const PRIVATE_COLLECTIONS = [ReservationCheck::PHOTO_COLLECTION];
+    public const PRIVATE_COLLECTIONS = [ReservationCheck::PHOTO_COLLECTION, User::PHOTO_COLLECTION];
 
     protected $table = 'media';
 

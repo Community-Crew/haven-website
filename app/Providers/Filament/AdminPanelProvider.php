@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Support\AdminLocale;
 use App\Filament\Support\AdminUi;
 use App\Filament\Support\HavenColors;
 use App\Filament\Support\Workspaces;
@@ -11,9 +12,11 @@ use App\Filament\Widgets\OverRegistrationOverview;
 use App\Filament\Widgets\PendingActionsOverview;
 use App\Filament\Widgets\SentMailOverview;
 use App\Filament\Widgets\UpcomingReservations;
+use App\Http\Controllers\Admin\ToggleAdminLocaleController;
 use App\Http\Controllers\Admin\ToggleAdminUiController;
 use App\Http\Controllers\Auth\KeycloakAdminController;
 use App\Http\Middleware\AuthenticateAdminWithKeycloak;
+use App\Http\Middleware\UseAdminLocale;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -25,6 +28,7 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Assets\Css;
+use Filament\Support\Assets\Js;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentAsset;
@@ -100,6 +104,9 @@ class AdminPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
             ])
+            ->middleware([
+                UseAdminLocale::class,
+            ], isPersistent: true)
             ->authMiddleware([
                 AuthenticateAdminWithKeycloak::class,
             ])
@@ -123,6 +130,8 @@ class AdminPanelProvider extends PanelProvider
             ->authenticatedRoutes(function () {
                 Route::post('/ui-layout', ToggleAdminUiController::class)
                     ->name('ui-layout.toggle');
+                Route::post('/language', ToggleAdminLocaleController::class)
+                    ->name('language.toggle');
             })
             ->plugins([
                 FilamentShieldPlugin::make(),
@@ -134,6 +143,13 @@ class AdminPanelProvider extends PanelProvider
                     ->label(fn (): string => AdminUi::isCompact() ? 'Switch to classic layout' : 'Switch to compact layout')
                     ->icon(fn (): string => AdminUi::isCompact() ? 'heroicon-o-arrow-uturn-left' : 'heroicon-o-squares-2x2')
                     ->url(fn (): string => route('filament.admin.ui-layout.toggle'))
+                    ->postToUrl(),
+                // Named in the language it switches to, so it's findable
+                // by someone who doesn't read the current one.
+                Action::make('toggleAdminLocale')
+                    ->label(fn (): string => AdminLocale::for(auth()->user()) === 'nl' ? 'Switch to English' : 'Naar Nederlands')
+                    ->icon('heroicon-o-language')
+                    ->url(fn (): string => route('filament.admin.language.toggle'))
                     ->postToUrl(),
                 Action::make('vestidePanel')
                     ->label('Vestide dashboard')
@@ -164,6 +180,8 @@ class AdminPanelProvider extends PanelProvider
         // Only linked for admins on the compact layout (the HEAD_END hook).
         FilamentAsset::register([
             Css::make('admin-compact', AdminUi::stylesheetPath())->loadedOnRequest(),
+            // The pass scanner's QR reader where the browser has none (iPhone).
+            Js::make('jsqr', resource_path('js/vendor/jsQR.js'))->loadedOnRequest(),
         ]);
 
         // Panel colours get registered before the session has started, so

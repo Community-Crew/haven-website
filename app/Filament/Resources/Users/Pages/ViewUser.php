@@ -7,6 +7,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\AccountLifecycleActions;
 use App\Filament\Support\MembershipReviewActions;
 use App\Filament\Support\PhoneActions;
+use App\Filament\Support\PhotoActions;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -24,6 +25,8 @@ class ViewUser extends ViewRecord
             MembershipReviewActions::reject(),
             MembershipReviewActions::appointHonorary(),
             EditAction::make(),
+            PhotoActions::manage(),
+            PhotoActions::takeWithCamera(),
             ActionGroup::make(PhoneActions::all())
                 ->label('Phone')
                 ->icon('heroicon-m-device-phone-mobile')

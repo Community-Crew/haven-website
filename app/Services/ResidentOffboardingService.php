@@ -272,6 +272,8 @@ class ResidentOffboardingService
                 $media->delete();
             });
 
+        $user->setPhoto(null);
+
         // Admin notes are written about the resident.
         ReservationNote::whereKey($noteIds)->delete();
 

@@ -8,6 +8,7 @@ use App\Filament\Widgets\Compact\NeedsAttention;
 use App\Filament\Widgets\Compact\RecentActivity;
 use App\Filament\Widgets\Compact\UpcomingBookings;
 use App\Filament\Widgets\PendingActionsOverview;
+use App\Models\GeneralMeeting;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\User;
@@ -173,4 +174,33 @@ it('marks the right workspace tab, with exact routes beating wildcards', functio
     $this->get(adminUiBase().'/reservations/list')
         ->assertOk()
         ->assertSeeInOrder(['haven-workspace-tab is-active', 'Reservations'], false);
+});
+
+it('puts general meetings in the board workspace', function () {
+    $meeting = GeneralMeeting::create(['title' => 'ALV december', 'starts_at' => now()]);
+    // A second tab, or the bar isn't shown at all.
+    $user = adminUiUser(['ViewAny:GeneralMeeting', 'View:GeneralMeeting', 'ViewAny:BoardPosition']);
+    $user->forceFill(['admin_ui' => AdminUi::COMPACT])->save();
+
+    $this->get(adminUiBase().'/general-meetings')
+        ->assertOk()
+        ->assertSeeInOrder(['Board', 'haven-workspace-tab is-active', 'ALV', 'Positions'], false);
+
+    $this->get(adminUiBase()."/general-meetings/{$meeting->id}")
+        ->assertOk()
+        ->assertSeeInOrder(['haven-workspace-tab is-active', 'ALV'], false);
+});
+
+it('switches the admin language from the user menu and back', function () {
+    $user = adminUiUser(superAdmin: true);
+
+    $this->get(adminUiBase().'/')->assertOk()->assertSee('Naar Nederlands');
+
+    $this->from(adminUiBase().'/reservations')
+        ->post(adminUiBase().'/language')
+        ->assertRedirect(adminUiBase().'/reservations');
+
+    expect($user->fresh()->admin_locale)->toBe('nl');
+
+    $this->actingAs($user->fresh())->get(adminUiBase().'/')->assertSee('Switch to English');
 });

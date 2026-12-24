@@ -13,6 +13,11 @@ use App\Http\Controllers\Api\Calendar\CalendarFeedController;
 use App\Http\Controllers\Api\Calendar\UserCalendarFeedController;
 use App\Http\Controllers\Api\Discord\DiscordCallbackController;
 use App\Http\Controllers\Api\Faq\FaqIndexController;
+use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingIndexController;
+use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingRemoteAttendanceController;
+use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingScanController;
+use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingShowController;
+use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingVoteController;
 use App\Http\Controllers\Api\Health\HealthShowController;
 use App\Http\Controllers\Api\Media\MediaShowController;
 use App\Http\Controllers\Api\MemberCard\GoogleWalletSaveController;
@@ -52,6 +57,7 @@ use App\Http\Controllers\Api\Webhook\WhatsAppWebhookController;
 use App\Http\Middleware\EnsureUserAcceptedPrivacyPolicy;
 use App\Http\Middleware\EnsureUserCanManageMembership;
 use App\Http\Middleware\EnsureUserIsActivated;
+use App\Http\Middleware\UseUserLocale;
 use App\Http\Middleware\ValidateKeycloakToken;
 use Illuminate\Support\Facades\Route;
 
@@ -97,7 +103,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->middleware('throttle:60,1');
 });
 
-Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])->group(function () {
+Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class, UseUserLocale::class])->group(function () {
     // User
     Route::get('/user', UserController::class)->name('user.show');
     // Deliberately outside every gate below: anyone - paused, moved out,
@@ -168,6 +174,21 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
         Route::get('/activities/check-in', CheckInActivitiesController::class)->name('activities.check-in.index')
             ->middleware('throttle:reservation-reads');
         Route::post('/agenda-items/{agendaItem:id}/check-in', ActivityCheckInController::class)->name('activities.check-in')
+            ->middleware('throttle:reservation-reads');
+
+        // General meetings (ALV): members see them and their minutes; the
+        // board scans passes at the door.
+        Route::get('/general-meetings', GeneralMeetingIndexController::class)->name('general-meetings.index')
+            ->middleware('throttle:reservation-reads');
+        Route::get('/general-meetings/{generalMeeting}', GeneralMeetingShowController::class)->name('general-meetings.show')
+            ->middleware('throttle:reservation-reads');
+        Route::post('/general-meetings/{generalMeeting}/remote', [GeneralMeetingRemoteAttendanceController::class, 'store'])->name('general-meetings.remote.store')
+            ->middleware('throttle:reservation-reads');
+        Route::delete('/general-meetings/{generalMeeting}/remote', [GeneralMeetingRemoteAttendanceController::class, 'destroy'])->name('general-meetings.remote.destroy')
+            ->middleware('throttle:reservation-reads');
+        Route::post('/general-meeting-ballots/{ballot}/votes', GeneralMeetingVoteController::class)->name('general-meeting-ballots.vote')
+            ->middleware('throttle:reservation-reads');
+        Route::post('/general-meetings/{generalMeeting}/scan', GeneralMeetingScanController::class)->name('general-meetings.scan')
             ->middleware('throttle:reservation-reads');
     });
 

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users\Pages;
 
 use App\Filament\Resources\Users\UserResource;
+use App\Filament\Support\PhotoActions;
 use App\Services\UserRoleSyncService;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -22,6 +23,8 @@ class EditUser extends EditRecord
     {
         return [
             ViewAction::make(),
+            PhotoActions::manage(),
+            PhotoActions::takeWithCamera(),
             DeleteAction::make(),
         ];
     }

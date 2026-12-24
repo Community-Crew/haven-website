@@ -177,9 +177,12 @@ class MemberCardService
     }
 
     /**
+     * $viewer is whoever scans: the holder's photo comes along only if they
+     * may see it (User::PHOTO_PERMISSION, the board).
+     *
      * @return array{result: 'valid'|'invalid'|'expired'|'inactive', message: string, repeat: bool, member: array<string, mixed>|null}
      */
-    public function check(string $scanned, ?int $now = null): array
+    public function check(string $scanned, ?int $now = null, ?User $viewer = null): array
     {
         $now ??= time();
         [$result, $user] = $this->resolve($scanned, $now);
@@ -189,17 +192,17 @@ class MemberCardService
         }
 
         if ($result === 'expired') {
-            return $this->result('expired', 'This code has expired. Ask them to show the pass live, not a screenshot.', $user);
+            return $this->result('expired', 'This code has expired. Ask them to show the pass live, not a screenshot.', $user, viewer: $viewer);
         }
 
         if (! $this->hasCard($user)) {
-            return $this->result('inactive', 'Not a resident or active member anymore.', $user);
+            return $this->result('inactive', 'Not a resident or active member anymore.', $user, viewer: $viewer);
         }
 
         // The same code twice within its lifetime: fine at two doors, odd at one.
         $repeat = ! Cache::add('member-card-scan:'.hash('sha256', trim($scanned)), true, self::PERIOD * (2 * self::WINDOW + 1));
 
-        return $this->result('valid', $this->kind($user) === 'member' ? 'Valid pass: member.' : 'Valid pass: resident.', $user, $repeat);
+        return $this->result('valid', $this->kind($user) === 'member' ? 'Valid pass: member.' : 'Valid pass: resident.', $user, $repeat, $viewer);
     }
 
     /**
@@ -225,17 +228,17 @@ class MemberCardService
 
     /**
      * `member` is the holder (kept under that name for app versions that
-     * predate the pass).
+     * predate the pass). Its `photo_url` is null unless $viewer may see it.
      *
      * @return array{result: string, message: string, repeat: bool, member: array<string, mixed>|null}
      */
-    private function result(string $result, string $message, ?User $user = null, bool $repeat = false): array
+    private function result(string $result, string $message, ?User $user = null, bool $repeat = false, ?User $viewer = null): array
     {
         return [
             'result' => $result,
             'message' => $message,
             'repeat' => $repeat,
-            'member' => $user ? $this->holder($user) : null,
+            'member' => $user ? [...$this->holder($user), 'photo_url' => $user->photoUrlFor($viewer)] : null,
         ];
     }
 }

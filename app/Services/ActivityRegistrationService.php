@@ -283,14 +283,16 @@ class ActivityRegistrationService
     /**
      * Checks someone in at the door with their Haven pass.
      *
-     * @return array{result: 'checked_in'|'already_checked_in'|'waitlisted'|'not_registered'|'invalid'|'expired', name: string|null, kind: string|null, is_resident: bool|null, checked_in_at: string|null, answers: list<array{label: string, value: string|bool}>}
+     * $viewer is whoever scans: `photo_url` is only filled in for the board.
+     *
+     * @return array{result: 'checked_in'|'already_checked_in'|'waitlisted'|'not_registered'|'invalid'|'expired', name: string|null, kind: string|null, is_resident: bool|null, photo_url: string|null, checked_in_at: string|null, answers: list<array{label: string, value: string|bool}>}
      */
-    public function checkIn(AgendaItem $item, string $scanned): array
+    public function checkIn(AgendaItem $item, string $scanned, ?User $viewer = null): array
     {
         [$pass, $user] = $this->passes->resolve($scanned);
 
         if ($pass !== 'valid') {
-            return $this->checkInResult($pass, $user);
+            return $this->checkInResult($pass, $user, viewer: $viewer);
         }
 
         $registration = $this->registrationFor($user, $item);
@@ -306,7 +308,7 @@ class ActivityRegistrationService
             $registration->update(['checked_in_at' => now()]);
         }
 
-        return $this->checkInResult($result, $user, $registration, $item);
+        return $this->checkInResult($result, $user, $registration, $item, $viewer);
     }
 
     /**
@@ -317,9 +319,9 @@ class ActivityRegistrationService
      * door sees a diet or an allergy right away: whoever may check in here
      * may see them (board and organisers).
      *
-     * @return array{result: string, name: string|null, kind: string|null, is_resident: bool|null, checked_in_at: string|null, answers: list<array{label: string, value: string|bool}>}
+     * @return array{result: string, name: string|null, kind: string|null, is_resident: bool|null, photo_url: string|null, checked_in_at: string|null, answers: list<array{label: string, value: string|bool}>}
      */
-    private function checkInResult(string $result, ?User $user, ?AgendaItemRegistration $registration = null, ?AgendaItem $item = null): array
+    private function checkInResult(string $result, ?User $user, ?AgendaItemRegistration $registration = null, ?AgendaItem $item = null, ?User $viewer = null): array
     {
         $given = $registration?->answers ?? [];
         $answers = $item && $registration && $registration->status !== RegistrationStatus::CANCELLED
@@ -335,6 +337,7 @@ class ActivityRegistrationService
             'name' => $user?->name,
             'kind' => $user ? $this->passes->kind($user) : null,
             'is_resident' => $user?->isCurrentResident(),
+            'photo_url' => $user?->photoUrlFor($viewer),
             'checked_in_at' => $registration?->checked_in_at?->toIso8601String(),
             'answers' => $answers,
         ];
