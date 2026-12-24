@@ -20,6 +20,8 @@ class ActivityCheckInController extends Controller
      * already_checked_in, waitlisted, not_registered, or invalid/expired for
      * the pass itself; `kind` is member or resident. `answers` holds their
      * answers to the sign-up questions (label and value), for the door.
+     * `photo_url` is a short-lived link to their photo, only for the board
+     * (permission `ViewPhoto:User`); null otherwise or without a photo.
      */
     #[Group('Activities')]
     public function __invoke(Request $request, AgendaItem $agendaItem, ActivityRegistrationService $registrations): JsonResponse
@@ -29,6 +31,6 @@ class ActivityCheckInController extends Controller
 
         $validated = $request->validate(['code' => ['required', 'string', 'max:64']]);
 
-        return response()->json(['data' => $registrations->checkIn($agendaItem, $validated['code'])]);
+        return response()->json(['data' => $registrations->checkIn($agendaItem, $validated['code'], $request->user())]);
     }
 }

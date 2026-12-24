@@ -3,7 +3,9 @@
 namespace App\Filament\Pages;
 
 use App\Models\AgendaItem;
+use App\Models\GeneralMeeting;
 use App\Services\ActivityRegistrationService;
+use App\Services\GeneralMeetingService;
 use App\Services\MemberCardService;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -53,16 +55,53 @@ class CheckMemberCard extends Page
      */
     public ?array $checkIn = null;
 
-    public function check(MemberCardService $cards, ActivityRegistrationService $registrations): void
+    /**
+     * With a general meeting picked, each scan checks the member in or out
+     * there (for whoever may run the meeting).
+     */
+    public ?int $meetingId = null;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    public ?array $meetingScan = null;
+
+    /**
+     * What the dropdown points at: '', 'activity:<id>' or 'meeting:<id>'.
+     */
+    public string $target = '';
+
+    public function mount(): void
+    {
+        $meeting = request()->integer('meeting');
+
+        if ($meeting && $this->meetingFor($meeting)) {
+            $this->meetingId = $meeting;
+            $this->target = "meeting:{$meeting}";
+        }
+    }
+
+    public function updatedTarget(string $value): void
+    {
+        [$type, $id] = array_pad(explode(':', $value, 2), 2, null);
+
+        $this->activityId = $type === 'activity' ? (int) $id : null;
+        $this->meetingId = $type === 'meeting' ? (int) $id : null;
+        $this->clear();
+    }
+
+    public function check(MemberCardService $cards, ActivityRegistrationService $registrations, GeneralMeetingService $meetings): void
     {
         if (blank($this->code)) {
             return;
         }
 
         $code = mb_substr($this->code, 0, 64);
-        $this->result = $cards->check($code);
+        $this->result = $cards->check($code, viewer: auth()->user());
         $activity = $this->activityId ? AgendaItem::query()->where('registration_enabled', true)->find($this->activityId) : null;
-        $this->checkIn = $activity ? $registrations->checkIn($activity, $code) : null;
+        $this->checkIn = $activity ? $registrations->checkIn($activity, $code, auth()->user()) : null;
+        $meeting = $this->meetingId ? $this->meetingFor($this->meetingId) : null;
+        $this->meetingScan = $meeting ? $meetings->scan($meeting, $code, auth()->user()) : null;
         $this->checkedCount++;
         $this->code = '';
     }
@@ -71,6 +110,33 @@ class CheckMemberCard extends Page
     {
         $this->result = null;
         $this->checkIn = null;
+        $this->meetingScan = null;
+    }
+
+    private function meetingFor(int $id): ?GeneralMeeting
+    {
+        $meeting = GeneralMeeting::find($id);
+
+        return $meeting && auth()->user()->can('update', $meeting) ? $meeting : null;
+    }
+
+    /**
+     * General meetings from yesterday on, for whoever may run them.
+     *
+     * @return array<int, string>
+     */
+    public function meetingOptions(): array
+    {
+        if (! auth()->user()->can('Update:GeneralMeeting')) {
+            return [];
+        }
+
+        return GeneralMeeting::query()
+            ->scannable()
+            ->limit(10)
+            ->get()
+            ->mapWithKeys(fn (GeneralMeeting $meeting) => [$meeting->id => $meeting->starts_at->format('d/m H:i').' · '.$meeting->title])
+            ->all();
     }
 
     /**

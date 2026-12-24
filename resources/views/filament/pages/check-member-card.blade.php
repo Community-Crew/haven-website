@@ -36,6 +36,8 @@
         .mc__answers { margin-top: 0.75rem; font-size: 1.125rem; font-weight: 600; line-height: 1.4; }
         .mc__answers dt { display: inline; opacity: 0.85; }
         .mc__answers dd { display: inline; margin: 0; font-weight: 800; }
+        /* The board's photo of them: big enough to compare with the face in front of you. */
+        .mc__photo { display: block; width: 10rem; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 0.75rem; border: 3px solid #fff; margin-top: 1rem; background: rgba(0, 0, 0, 0.2); }
     </style>
 
     <div class="mc"
@@ -80,11 +82,20 @@
          }"
          x-on:livewire:navigating.window="stop()">
         <section class="mc__panel">
-            <select class="mc__select" wire:model.live="activityId" aria-label="Activity">
+            <select class="mc__select" wire:model.live="target" aria-label="Activity or meeting">
                 <option value="">Only check the pass</option>
-                @foreach ($this->activityOptions() as $id => $label)
-                    <option value="{{ $id }}">Check in at: {{ $label }}</option>
-                @endforeach
+                @if ($meetings = $this->meetingOptions())
+                    <optgroup label="General meeting (in and out)">
+                        @foreach ($meetings as $id => $label)
+                            <option value="meeting:{{ $id }}">ALV: {{ $label }}</option>
+                        @endforeach
+                    </optgroup>
+                @endif
+                <optgroup label="Activities">
+                    @foreach ($this->activityOptions() as $id => $label)
+                        <option value="activity:{{ $id }}">Check in at: {{ $label }}</option>
+                    @endforeach
+                </optgroup>
             </select>
             <div class="mc__row">
                 <template x-if="supported">
@@ -101,6 +112,48 @@
             <video class="mc__video" x-ref="video" x-show="stream" playsinline muted></video>
             <p class="mc__hint" x-show="! supported">This browser can't read QR codes with the camera (iPhone Safari, Firefox). Use a handheld scanner, or Chrome on Android.</p>
         </section>
+
+        @if ($meetingScan)
+            @php
+                $meetingTone = match ($meetingScan['result']) {
+                    'arrived' => $meetingScan['capacity'] === 'appeal' || $meetingScan['voted_in_advance'] ? 'warn' : 'ok',
+                    'left', 'already_arrived', 'already_left' => 'warn',
+                    default => 'bad',
+                };
+            @endphp
+            <section @class(['mc__checkin', "mc__result--{$meetingTone}"]) role="status" wire:key="meeting-{{ $this->checkedCount }}">
+                @switch($meetingScan['result'])
+                    @case('arrived') Arrived at {{ now()->format('H:i') }} @break
+                    @case('left') Left at {{ now()->format('H:i') }} @break
+                    @case('already_arrived') Just scanned in @break
+                    @case('already_left') Just scanned out @break
+                    @case('not_member') Not a member: not recorded @break
+                    @case('suspended') Suspended member: no access @break
+                    @default Not recorded
+                @endswitch
+                @if (in_array($meetingScan['result'], ['arrived', 'already_arrived'], true))
+                    <div class="mc__answers">
+                        @if ($meetingScan['capacity'] === 'appeal')
+                            Suspended: only here for their appeal, no vote
+                        @else
+                            {{ $meetingScan['has_voting_rights'] ? 'Can vote' : 'No voting rights' }}
+                            @if ($meetingScan['proxies_for'])
+                                · votes by proxy for {{ implode(', ', $meetingScan['proxies_for']) }}
+                            @endif
+                        @endif
+                    </div>
+                    @if ($meetingScan['voted_in_advance'])
+                        <div class="mc__answers">Voted in advance by mail: those votes don't count while they're here. Check which items they voted on.</div>
+                    @endif
+                @endif
+                <div class="mc__answers">
+                    In the room: {{ $meetingScan['tally']['present'] }} · votes: {{ $meetingScan['tally']['votes'] }}
+                    @if ($meetingScan['tally']['proxy_votes'] || $meetingScan['tally']['advance_votes'])
+                        ({{ $meetingScan['tally']['proxy_votes'] }} by proxy, {{ $meetingScan['tally']['advance_votes'] }} in advance)
+                    @endif
+                </div>
+            </section>
+        @endif
 
         @if ($checkIn)
             @php
@@ -145,6 +198,9 @@
                     @if ($result['member']['kind'] === 'member' && ! $result['member']['is_resident'])
                         <div><span class="mc__not-resident">Woont niet in Haven</span></div>
                     @endif
+                @endif
+                @if ($result['member']['photo_url'] ?? null)
+                    <img class="mc__photo" src="{{ $result['member']['photo_url'] }}" alt="Photo of {{ $result['member']['name'] }}">
                 @endif
                 @if ($result['member'])
                     <div class="mc__name">{{ $result['member']['name'] }}</div>

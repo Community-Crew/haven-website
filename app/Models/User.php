@@ -7,6 +7,7 @@ use App\Jobs\SyncGoogleWalletPass;
 use App\Services\ResidentOffboardingService;
 use App\Support\Phone;
 use App\Traits\Auditable;
+use App\Traits\HasMedia;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -29,7 +30,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements FilamentUser, HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
-    use Auditable, HasFactory, HasRoles, Notifiable;
+    use Auditable, HasFactory, HasMedia, HasRoles, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -45,6 +46,15 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
      * 'system' follows the device's prefers-color-scheme.
      */
     public const THEMES = ['system', 'light', 'dark'];
+
+    /**
+     * A photo of the person, so whoever checks a pass at the door can see it
+     * is really theirs. Only the board sees it (this permission, granted to
+     * the global board positions' roles), on the profile and when scanning.
+     */
+    public const PHOTO_COLLECTION = 'user-photo';
+
+    public const PHOTO_PERMISSION = 'ViewPhoto:User';
 
     /**
      * Mirror the column defaults, so a freshly created user (not reloaded
@@ -422,6 +432,37 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference
     public function boardPositionAssignments(): HasMany
     {
         return $this->hasMany(BoardPositionAssignment::class);
+    }
+
+    public function photo(): ?Media
+    {
+        return $this->mediaCollection(self::PHOTO_COLLECTION)->first();
+    }
+
+    /**
+     * A short-lived signed link to the photo, for $viewer only if they may
+     * see it - never through the permanent /media/{uuid} route.
+     */
+    public function photoUrlFor(?self $viewer): ?string
+    {
+        if (! $viewer?->can(self::PHOTO_PERMISSION)) {
+            return null;
+        }
+
+        return $this->photo()?->temporaryUrl();
+    }
+
+    /**
+     * Replaces the photo. The old one is deleted outright rather than left
+     * for the unused-media cleanup: it's personal and nothing else uses it.
+     */
+    public function setPhoto(?Media $media): void
+    {
+        $old = $this->mediaCollection(self::PHOTO_COLLECTION)->get();
+
+        $this->syncMediaCollection(self::PHOTO_COLLECTION, $media ? [$media->id] : []);
+
+        $old->reject(fn (Media $file) => $file->is($media))->each->delete();
     }
 
     /**

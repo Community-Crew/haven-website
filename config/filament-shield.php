@@ -255,6 +255,8 @@ return [
 
     'custom_permissions' => [
         'viewApiDocs' => 'View API Docs.',
+        // Member photos: the board's alone (see User::PHOTO_COLLECTION).
+        'ViewPhoto:User' => 'View and change member photos.',
     ],
 
     /*

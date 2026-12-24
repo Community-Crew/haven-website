@@ -13,6 +13,8 @@ use App\Http\Controllers\Api\Calendar\CalendarFeedController;
 use App\Http\Controllers\Api\Calendar\UserCalendarFeedController;
 use App\Http\Controllers\Api\Discord\DiscordCallbackController;
 use App\Http\Controllers\Api\Faq\FaqIndexController;
+use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingIndexController;
+use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingScanController;
 use App\Http\Controllers\Api\Health\HealthShowController;
 use App\Http\Controllers\Api\Media\MediaShowController;
 use App\Http\Controllers\Api\MemberCard\GoogleWalletSaveController;
@@ -168,6 +170,13 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class])
         Route::get('/activities/check-in', CheckInActivitiesController::class)->name('activities.check-in.index')
             ->middleware('throttle:reservation-reads');
         Route::post('/agenda-items/{agendaItem:id}/check-in', ActivityCheckInController::class)->name('activities.check-in')
+            ->middleware('throttle:reservation-reads');
+
+        // General meetings (ALV): members see them and their minutes; the
+        // board scans passes at the door.
+        Route::get('/general-meetings', GeneralMeetingIndexController::class)->name('general-meetings.index')
+            ->middleware('throttle:reservation-reads');
+        Route::post('/general-meetings/{generalMeeting}/scan', GeneralMeetingScanController::class)->name('general-meetings.scan')
             ->middleware('throttle:reservation-reads');
     });
 

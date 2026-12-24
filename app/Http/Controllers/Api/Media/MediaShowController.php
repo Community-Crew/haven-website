@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Media;
 
 use App\Models\Media;
+use App\Models\User;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,6 +24,9 @@ class MediaShowController
     #[Group('Media')]
     public function __invoke(Media $media): RedirectResponse
     {
+        // Member photos are for the board only, handed out as signed links.
+        abort_if($media->collection === User::PHOTO_COLLECTION, Response::HTTP_NOT_FOUND);
+
         $url = $media->temporaryUrl();
 
         abort_if($url === null, Response::HTTP_NOT_FOUND);
