@@ -186,15 +186,20 @@ class GeneralMeetingVotingService
      * The open app votes $user can cast on $ballot (their own, and one per
      * proxy), and whether each is in already.
      *
-     * @return list<array{key: string, label: string, voted: bool}>
+     * @return list<array{key: string, on_behalf_of: string|null, voted: bool}>
      */
     public function slotsFor(GeneralMeetingBallot $ballot, User $user): array
     {
         $voted = $ballot->participations()->where('voter_id', $user->id)->pluck('slot')->all();
+        $slots = collect($this->rollCallSlots($ballot))->where('voter_id', $user->id);
+        $names = User::query()->whereKey($slots->pluck('on_behalf_of_id')->filter())->pluck('name', 'id');
 
-        return collect($this->rollCallSlots($ballot))
-            ->where('voter_id', $user->id)
-            ->map(fn (array $slot) => ['key' => $slot['key'], 'label' => $slot['on_behalf_of_id'] ? $slot['label'] : 'Your own vote', 'voted' => in_array($slot['key'], $voted, true)])
+        return $slots
+            ->map(fn (array $slot) => [
+                'key' => $slot['key'],
+                'on_behalf_of' => $slot['on_behalf_of_id'] ? ($names[$slot['on_behalf_of_id']] ?? null) : null,
+                'voted' => in_array($slot['key'], $voted, true),
+            ])
             ->values()
             ->all();
     }

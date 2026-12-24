@@ -23,8 +23,9 @@ class GeneralMeetingShowController extends Controller
      * dissolution, election), a short-lived `document_url` to the proposal
      * if there is one, the `candidates` of an election, and `result` once
      * it's been voted on: the outcome (adopted, rejected, no_quorum,
-     * elected, next_round, lot_needed), `elected` for an election, and a
-     * `summary` line with the numbers, votes by mail included.
+     * elected, next_round, lot_needed), `elected` for an election, the
+     * numbers (votes by mail included, `by_mail` of them) and a `summary`
+     * line in English.
      * `advance_voting` says whether, and where, members can mail their
      * votes before the meeting (statutes art. 15.6).
      *
@@ -33,8 +34,10 @@ class GeneralMeetingShowController extends Controller
      * (POST .../remote), whether you're `attending` and if so `online`, and
      * the `stream_url` to follow the meeting from an hour before.
      * `open_ballots` are the votes open in the app right now, with the
-     * `options` to choose from and your `slots`: your own vote and one per
-     * proxy you hold, each with `voted`. Cast them with
+     * `options` to choose from (`value` for, against, blank or
+     * candidate:<id>, with the candidate's name as `label`) and your
+     * `slots`: your own vote, and one per proxy you hold with the name it's
+     * `on_behalf_of`, each with `voted`. Cast them with
      * POST /general-meeting-ballots/{id}/votes.
      */
     #[Group('General meetings')]
@@ -95,13 +98,25 @@ class GeneralMeetingShowController extends Controller
     }
 
     /**
-     * @return array{outcome: string, elected: string|null, summary: string}
+     * @return array{outcome: string, elected: string|null, by_lot: bool, round: int, acclamation: bool, for: int|null, against: int|null, blank: int, candidates: list<array{name: string, votes: int}>, by_mail: int, summary: string}
      */
     private static function result(GeneralMeetingVotingService $voting, GeneralMeetingBallot $ballot): array
     {
+        $totals = $voting->totals($ballot);
+        $names = $ballot->agendaItem->candidates->pluck('name', 'id');
+        $isElection = $ballot->candidate_ids !== null;
+
         return [
             'outcome' => $ballot->outcome->value,
             'elected' => $ballot->electedCandidate?->name,
+            'by_lot' => $ballot->decided_by_lot,
+            'round' => $ballot->round,
+            'acclamation' => $ballot->method === BallotMethod::ACCLAMATION,
+            'for' => $isElection ? null : $totals['for'],
+            'against' => $isElection ? null : $totals['against'],
+            'blank' => $totals['blank'],
+            'candidates' => collect($totals['candidates'])->map(fn (int $votes, int $id) => ['name' => $names[$id] ?? '?', 'votes' => $votes])->values()->all(),
+            'by_mail' => $totals['mail']['voters'],
             'summary' => $voting->summary($ballot),
         ];
     }

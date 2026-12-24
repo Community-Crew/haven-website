@@ -297,7 +297,8 @@ it('shows members the agenda in the app once published, with results', function 
         ->getJson("/api/v1/general-meetings/{$this->meeting->id}")
         ->assertOk()
         ->assertJsonPath('data.agenda.0.title', 'Begroting 2027')
-        ->assertJsonPath('data.agenda.0.result.outcome', 'adopted');
+        ->assertJsonPath('data.agenda.0.result.outcome', 'adopted')
+        ->assertJsonPath('data.agenda.0.result.for', 3);
 
     $this->actingAs($member)->getJson('/api/v1/general-meetings')->assertJsonPath('data.0.has_agenda', true);
 });
@@ -360,7 +361,8 @@ it('lets members vote in the app, once per vote and proxy, and adds paper votes'
         ->getJson("/api/v1/general-meetings/{$this->meeting->id}")
         ->assertOk()
         ->assertJsonPath('data.open_ballots.0.id', $ballot->id)
-        ->assertJsonCount(2, 'data.open_ballots.0.slots');
+        ->assertJsonCount(2, 'data.open_ballots.0.slots')
+        ->assertJsonPath('data.open_ballots.0.slots.1.on_behalf_of', $absent->name);
 
     $this->actingAs($bram)->postJson("/api/v1/general-meeting-ballots/{$ballot->id}/votes", ['slot' => (string) $bram->id, 'choice' => 'for'])
         ->assertOk()
