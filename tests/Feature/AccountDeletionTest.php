@@ -42,6 +42,9 @@ it('needs an explicit confirmation', function () {
 });
 
 it('closes the account now and schedules the data for removal', function () {
+    // The response and the expectation must fall in the same second.
+    $this->freezeTime();
+
     $this->actingAs($this->user)
         ->deleteJson('/api/v1/user', ['confirm' => true])
         ->assertOk()
