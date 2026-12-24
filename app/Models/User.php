@@ -8,6 +8,7 @@ use App\Services\ResidentOffboardingService;
 use App\Support\Phone;
 use App\Traits\Auditable;
 use App\Traits\HasMedia;
+use App\Traits\ToleratesUnreadableEncryption;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -30,7 +31,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements FilamentUser, HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
-    use Auditable, HasFactory, HasMedia, HasRoles, Notifiable;
+    use Auditable, HasFactory, HasMedia, HasRoles, Notifiable, ToleratesUnreadableEncryption;
 
     /**
      * The attributes that are mass assignable.
