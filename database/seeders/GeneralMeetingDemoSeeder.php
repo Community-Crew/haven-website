@@ -34,7 +34,9 @@ class GeneralMeetingDemoSeeder extends Seeder
         }
 
         GeneralMeeting::query()->where('title', 'like', self::TITLE_PREFIX.'%')->get()->each->delete();
-        User::query()->where('email', 'like', self::EMAIL_PREFIX.'%')->get()->each->delete();
+        $old = User::query()->where('email', 'like', self::EMAIL_PREFIX.'%')->pluck('id');
+        Membership::query()->whereIn('user_id', $old)->delete();
+        User::query()->whereKey($old)->get()->each->delete();
 
         $regular = MemberType::firstOrCreate(['name' => 'Gewoon lid'], ['has_voting_rights' => true]);
 
