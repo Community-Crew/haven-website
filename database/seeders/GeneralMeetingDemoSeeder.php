@@ -111,7 +111,7 @@ class GeneralMeetingDemoSeeder extends Seeder
         $meeting->agendaItems()->create(['position' => 1, 'title' => 'Opening en mededelingen', 'type' => AgendaItemType::INFO]);
         $minutes = $meeting->agendaItems()->create(['position' => 2, 'title' => 'Notulen vorige ALV vaststellen', 'type' => AgendaItemType::PROPOSAL]);
         $budget = $meeting->agendaItems()->create(['position' => 3, 'title' => 'Begroting 2027', 'type' => AgendaItemType::PROPOSAL, 'description' => 'Het bestuur stelt de begroting voor 2027 voor.']);
-        $meeting->agendaItems()->create(['position' => 4, 'title' => 'Statutenwijziging: digitaal stemmen', 'type' => AgendaItemType::STATUTE_AMENDMENT, 'description' => 'Art. 17.7 aanvullen zodat de voorzitter elektronisch stemmen kan toestaan.']);
+        $meeting->agendaItems()->create(['position' => 4, 'title' => 'Statutenwijziging: aantal bestuursleden', 'type' => AgendaItemType::STATUTE_AMENDMENT, 'description' => 'Voorbeeld van een statutenwijziging: 2/3 van de stemmen, met 2/3 van de leden aanwezig of vertegenwoordigd.']);
         $election = $meeting->agendaItems()->create(['position' => 5, 'title' => 'Verkiezing penningmeester', 'type' => AgendaItemType::ELECTION]);
         $meeting->agendaItems()->create(['position' => 6, 'title' => 'Rondvraag en sluiting', 'type' => AgendaItemType::INFO]);
 
