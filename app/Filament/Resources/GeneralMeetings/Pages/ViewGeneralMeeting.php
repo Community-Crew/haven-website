@@ -16,6 +16,20 @@ class ViewGeneralMeeting extends ViewRecord
 {
     protected static string $resource = GeneralMeetingResource::class;
 
+    /**
+     * The overview, attendance, proxies and votes in advance as tabs side
+     * by side at the top, instead of the lists far down below the figures.
+     */
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Overview';
+    }
+
     protected function getHeaderActions(): array
     {
         return [

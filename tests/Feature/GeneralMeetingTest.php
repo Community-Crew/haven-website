@@ -356,3 +356,11 @@ it('puts a suspended member\'s appeal on the agenda from the form', function () 
         ->assertSee('stemmen@example.com')
         ->assertSee($member->name);
 });
+
+it('shows the overview and the lists as tabs at the top', function () {
+    $this->meeting->update(['advance_voting_open' => true]);
+    $this->actingAs(boardUser());
+
+    Livewire::test(ViewGeneralMeeting::class, ['record' => $this->meeting->getRouteKey()])
+        ->assertSeeInOrder(['Overview', 'Attendance', 'Proxies', 'Votes in advance']);
+});
