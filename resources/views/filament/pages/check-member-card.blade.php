@@ -42,13 +42,50 @@
 
     <div class="mc"
          x-data="{
-            supported: 'BarcodeDetector' in window,
+            {{-- Any browser with a camera on a secure page: the reader below
+                 falls back to jsQR where there's no BarcodeDetector (iPhone). --}}
+            supported: !! navigator.mediaDevices?.getUserMedia,
             scanning: false,
             stream: null,
+            {{-- Reads a QR code off the playing video, or null. --}}
+            async reader() {
+                if ('BarcodeDetector' in window) {
+                    try {
+                        if ((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+                            const detector = new BarcodeDetector({ formats: ['qr_code'] })
+                            return async (video) => (await detector.detect(video))[0]?.rawValue ?? null
+                        }
+                    } catch (e) {}
+                }
+                if (! window.jsQR) {
+                    await new Promise((resolve, reject) => {
+                        const script = document.createElement('script')
+                        script.src = @js(\Filament\Support\Facades\FilamentAsset::getScriptSrc('jsqr'))
+                        script.onload = resolve
+                        script.onerror = reject
+                        document.head.appendChild(script)
+                    })
+                }
+                const canvas = document.createElement('canvas')
+                const context = canvas.getContext('2d', { willReadFrequently: true })
+                return async (video) => {
+                    if (! video.videoWidth) return null
+                    {{-- Downscaled: plenty for a pass held up to the camera, and fast. --}}
+                    const scale = Math.min(1, 640 / video.videoWidth)
+                    canvas.width = Math.round(video.videoWidth * scale)
+                    canvas.height = Math.round(video.videoHeight * scale)
+                    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+                    const image = context.getImageData(0, 0, canvas.width, canvas.height)
+                    return window.jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' })?.data ?? null
+                }
+            },
             async start() {
+                let read
                 try {
-                    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+                    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+                    read = await this.reader()
                 } catch (e) {
+                    this.stop()
                     this.supported = false
                     return
                 }
@@ -56,20 +93,24 @@
                 await this.$nextTick()
                 this.$refs.video.srcObject = this.stream
                 await this.$refs.video.play()
-                const detector = new BarcodeDetector({ formats: ['qr_code'] })
+                let last = 0
                 const loop = async () => {
                     if (! this.scanning) return
-                    try {
-                        const codes = await detector.detect(this.$refs.video)
-                        if (codes.length) {
-                            {{-- One result at a time: pause until it's been read. --}}
-                            this.scanning = false
-                            await $wire.set('code', codes[0].rawValue)
-                            await $wire.check()
-                            setTimeout(() => { if (this.stream) { this.scanning = true; loop() } }, 2500)
-                            return
-                        }
-                    } catch (e) {}
+                    {{-- A few reads a second is enough, and spares the battery. --}}
+                    if (Date.now() - last > 150) {
+                        last = Date.now()
+                        try {
+                            const code = await read(this.$refs.video)
+                            if (code) {
+                                {{-- One result at a time: pause until it's been read. --}}
+                                this.scanning = false
+                                await $wire.set('code', code)
+                                await $wire.check()
+                                setTimeout(() => { if (this.stream) { this.scanning = true; loop() } }, 2500)
+                                return
+                            }
+                        } catch (e) {}
+                    }
                     requestAnimationFrame(loop)
                 }
                 loop()
@@ -115,7 +156,7 @@
                 </form>
             </div>
             <video class="mc__video" x-ref="video" x-show="stream" playsinline muted></video>
-            <p class="mc__hint" x-show="! supported">This browser can't read QR codes with the camera (iPhone Safari, Firefox). Use a handheld scanner, or Chrome on Android.</p>
+            <p class="mc__hint" x-show="! supported">{{ __('The camera can\'t be used here: allow it in the browser, and use the admin over https. Or use a handheld scanner, or type the code.') }}</p>
         </section>
 
         @if ($meetingScan)

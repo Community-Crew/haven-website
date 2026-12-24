@@ -212,6 +212,7 @@
     "That vote is in already.": "Die stem is al uitgebracht.",
     "That's :count votes in the room, but only :max could be cast there (the rest came by mail).": "Dat zijn :count stemmen in de zaal, maar daar konden er maar :max worden uitgebracht (de rest kwam per mail).",
     "The agenda is still empty.": "De agenda is nog leeg.",
+    "The camera can't be used here: allow it in the browser, and use the admin over https. Or use a handheld scanner, or type the code.": "De camera kan hier niet worden gebruikt: sta hem toe in de browser en gebruik de admin via https. Of gebruik een handscanner, of typ de code in.",
     "The camera wasn't allowed. Allow it in the browser and try again.": "De camera is niet toegestaan. Sta hem toe in de browser en probeer het opnieuw.",
     "The last two have as many votes: lot decides who is elected (art. 17.5).": "De laatste twee hebben evenveel stemmen: het lot beslist wie gekozen is (art. 17.5).",
     "The mail": "De mail",

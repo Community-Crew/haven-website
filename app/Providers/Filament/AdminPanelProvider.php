@@ -28,6 +28,7 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Assets\Css;
+use Filament\Support\Assets\Js;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentAsset;
@@ -179,6 +180,8 @@ class AdminPanelProvider extends PanelProvider
         // Only linked for admins on the compact layout (the HEAD_END hook).
         FilamentAsset::register([
             Css::make('admin-compact', AdminUi::stylesheetPath())->loadedOnRequest(),
+            // The pass scanner's QR reader where the browser has none (iPhone).
+            Js::make('jsqr', resource_path('js/vendor/jsQR.js'))->loadedOnRequest(),
         ]);
 
         // Panel colours get registered before the session has started, so

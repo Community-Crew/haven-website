@@ -183,3 +183,13 @@ it('links from the members list to finding someone by their pass', function () {
 
     Livewire::test(ListUsers::class)->assertActionVisible('findByPass');
 });
+
+it('gives the scanner a QR reader for browsers without one of their own', function () {
+    $this->actingAs(photoUser(['View:CheckMemberCard']));
+
+    Livewire::test(CheckMemberCard::class)
+        ->assertSeeHtml('jsqr.js')
+        ->assertSeeHtml("'BarcodeDetector' in window");
+
+    expect(file_exists(public_path('js/app/jsqr.js')))->toBeTrue();
+});
