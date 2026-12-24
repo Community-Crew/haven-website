@@ -57,6 +57,14 @@ class GeneralMeetingService
         $result = DB::transaction(function () use ($meeting, $user, $capacity, $membership, $scannedBy) {
             $last = $meeting->attendances()->where('user_id', $user->id)->latest('arrived_at')->latest('id')->lockForUpdate()->first();
 
+            // Followed online, now at the door: from here on in the room.
+            if ($last && $last->left_at === null && $last->is_remote) {
+                $last->update(['left_at' => now()]);
+                $this->createAttendance($meeting, $user, $capacity, $membership, $scannedBy);
+
+                return 'arrived';
+            }
+
             if ($last && $last->left_at === null) {
                 if ($last->arrived_at->diffInSeconds(now()) < self::GRACE_SECONDS) {
                     return 'already_arrived';
@@ -94,6 +102,42 @@ class GeneralMeetingService
         $open = $meeting->attendances()->where('user_id', $user->id)->whereNull('left_at')->first();
 
         return $open ?? $this->createAttendance($meeting, $user, $capacity, $membership, $recordedBy);
+    }
+
+    /**
+     * Taking part online through the app (art. 15.5), when the board opened
+     * that for the meeting: identified by their own account, following the
+     * meeting on its stream. Someone already in the room stays there.
+     */
+    public function joinRemotely(GeneralMeeting $meeting, User $user): GeneralMeetingAttendance
+    {
+        if (! $meeting->remoteAttendanceIsOpen()) {
+            throw new InvalidArgumentException('Taking part online isn\'t open for this meeting right now.');
+        }
+
+        [$capacity, $membership] = $this->admission($meeting, $user);
+
+        if ($capacity === null) {
+            throw new InvalidArgumentException('Only members can take part.');
+        }
+
+        return DB::transaction(function () use ($meeting, $user, $capacity, $membership) {
+            $open = $meeting->attendances()->where('user_id', $user->id)->whereNull('left_at')->lockForUpdate()->first();
+
+            return $open ?? $this->createAttendance($meeting, $user, $capacity, $membership, null, remote: true);
+        });
+    }
+
+    /**
+     * Stops following online. Returns false if they weren't online.
+     */
+    public function leaveRemotely(GeneralMeeting $meeting, User $user): bool
+    {
+        return $meeting->attendances()
+            ->where('user_id', $user->id)
+            ->whereNull('left_at')
+            ->where('is_remote', true)
+            ->update(['left_at' => now()]) > 0;
     }
 
     /**
@@ -227,11 +271,12 @@ class GeneralMeetingService
         return [null, null];
     }
 
-    private function createAttendance(GeneralMeeting $meeting, User $user, AttendanceCapacity $capacity, ?Membership $membership, ?User $recordedBy): GeneralMeetingAttendance
+    private function createAttendance(GeneralMeeting $meeting, User $user, AttendanceCapacity $capacity, ?Membership $membership, ?User $recordedBy, bool $remote = false): GeneralMeetingAttendance
     {
         return $meeting->attendances()->create([
             'user_id' => $user->id,
             'capacity' => $capacity,
+            'is_remote' => $remote,
             'arrived_at' => now(),
             'member_number' => $membership?->member_number,
             // Suspended members have no vote (art. 15.3), also at their appeal.

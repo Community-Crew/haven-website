@@ -17,6 +17,7 @@ class GeneralMeetingAttendance extends Model
         'user_id',
         'guest_name',
         'capacity',
+        'is_remote',
         'arrived_at',
         'left_at',
         'member_number',
@@ -26,6 +27,7 @@ class GeneralMeetingAttendance extends Model
 
     protected $casts = [
         'capacity' => AttendanceCapacity::class,
+        'is_remote' => 'boolean',
         'arrived_at' => 'datetime',
         'left_at' => 'datetime',
         'member_number' => 'integer',

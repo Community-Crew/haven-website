@@ -20,6 +20,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
@@ -79,6 +80,26 @@ class GeneralMeetingResource extends Resource
                 ->email()
                 ->visible(fn (Get $get) => (bool) $get('advance_voting_open'))
                 ->required(fn (Get $get) => (bool) $get('advance_voting_open')),
+            Toggle::make('electronic_voting_open')
+                ->label('Voting in the app (art. 15.5)')
+                ->helperText('Members vote in the app on the items you open for it, in the room or online. Only when it\'s in the invitation with its conditions, so it\'s locked once the agenda is published.')
+                ->disabled(fn (?GeneralMeeting $record) => $record?->agenda_published_at !== null)
+                ->live(),
+            Textarea::make('electronic_voting_conditions')
+                ->label('Conditions (for the invitation)')
+                ->rows(4)
+                ->default(GeneralMeeting::DEFAULT_ELECTRONIC_CONDITIONS)
+                ->helperText('Art. 15.5 (i): what members need to know to take part this way. Shown in the app.')
+                ->visible(fn (Get $get) => (bool) $get('electronic_voting_open'))
+                ->required(fn (Get $get) => (bool) $get('electronic_voting_open'))
+                ->disabled(fn (?GeneralMeeting $record) => $record?->agenda_published_at !== null)
+                ->columnSpanFull(),
+            TextInput::make('electronic_stream_url')
+                ->label('Stream to follow and speak (art. 15.5 (iii), (iv))')
+                ->url()
+                ->maxLength(255)
+                ->helperText('For members online: the link to the video call. Shown in the app once the meeting is about to start.')
+                ->visible(fn (Get $get) => (bool) $get('electronic_voting_open')),
             Select::make('appeals')
                 ->label('Appeals on the agenda')
                 ->helperText('Art. 6.8: these suspended members may come in to defend themselves, without a vote.')
@@ -139,6 +160,9 @@ class GeneralMeetingResource extends Resource
                         ->state(fn (GeneralMeeting $record) => $record->advance_voting_open
                             ? 'By mail to '.$record->advance_voting_email.', from '.$record->advanceVotingOpensAt()->format('j M Y')
                             : 'Not opened'),
+                    TextEntry::make('electronic_voting_open')
+                        ->label('Voting in the app')
+                        ->state(fn (GeneralMeeting $record) => $record->electronic_voting_open ? 'Open (art. 15.5)' : 'No'),
                     TextEntry::make('agenda_published_at')
                         ->label('Agenda for members')
                         ->state(fn (GeneralMeeting $record) => $record->agenda_published_at

@@ -23,7 +23,9 @@ class GeneralMeetingBallot extends Model
         'agenda_item_id',
         'round',
         'method',
+        'is_secret',
         'candidate_ids',
+        'slots',
         'eligible_votes',
         'present_members',
         'represented_members',
@@ -46,6 +48,8 @@ class GeneralMeetingBallot extends Model
         'method' => BallotMethod::class,
         'outcome' => BallotOutcome::class,
         'candidate_ids' => 'array',
+        'slots' => 'array',
+        'is_secret' => 'boolean',
         'room_candidate_votes' => 'array',
         'opened_at' => 'datetime',
         'closed_at' => 'datetime',
@@ -60,6 +64,11 @@ class GeneralMeetingBallot extends Model
     public function votes(): HasMany
     {
         return $this->hasMany(GeneralMeetingBallotVote::class, 'ballot_id');
+    }
+
+    public function participations(): HasMany
+    {
+        return $this->hasMany(GeneralMeetingBallotParticipation::class, 'ballot_id');
     }
 
     public function electedCandidate(): BelongsTo

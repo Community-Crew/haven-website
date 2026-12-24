@@ -7,12 +7,17 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One vote in a roll call: $voter's own, or one they cast for a member who
- * gave them a proxy ($onBehalfOf).
+ * One vote in a roll call or in the app: $voter's own, or one they cast for
+ * a member who gave them a proxy ($onBehalfOf). In a secret ballot both are
+ * null - who voted is only in GeneralMeetingBallotParticipation.
  */
 class GeneralMeetingBallotVote extends Model
 {
-    protected $fillable = ['ballot_id', 'voter_id', 'on_behalf_of_id', 'choice', 'candidate_id'];
+    public const SOURCE_ROLL_CALL = 'roll_call';
+
+    public const SOURCE_APP = 'app';
+
+    protected $fillable = ['ballot_id', 'source', 'voter_id', 'on_behalf_of_id', 'choice', 'candidate_id'];
 
     protected $casts = ['choice' => VoteChoice::class];
 

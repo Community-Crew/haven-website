@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\GeneralMeeting;
 
+use App\Enums\BallotMethod;
 use App\Http\Controllers\Controller;
 use App\Models\GeneralMeeting;
 use App\Models\GeneralMeetingAgendaItem;
@@ -26,6 +27,15 @@ class GeneralMeetingShowController extends Controller
      * `summary` line with the numbers, votes by mail included.
      * `advance_voting` says whether, and where, members can mail their
      * votes before the meeting (statutes art. 15.6).
+     *
+     * `electronic_voting` is set when the board opened voting in the app
+     * (art. 15.5): its `conditions`, whether you can `join_online` now
+     * (POST .../remote), whether you're `attending` and if so `online`, and
+     * the `stream_url` to follow the meeting from an hour before.
+     * `open_ballots` are the votes open in the app right now, with the
+     * `options` to choose from and your `slots`: your own vote and one per
+     * proxy you hold, each with `voted`. Cast them with
+     * POST /general-meeting-ballots/{id}/votes.
      */
     #[Group('General meetings')]
     public function __invoke(Request $request, GeneralMeeting $generalMeeting, MemberCardService $passes, GeneralMeetingVotingService $voting): JsonResponse
@@ -35,6 +45,14 @@ class GeneralMeetingShowController extends Controller
 
         $published = $generalMeeting->agenda_published_at !== null;
         $items = $published ? $generalMeeting->agendaItems()->with(['candidates', 'ballots'])->get() : collect();
+        $attendance = $generalMeeting->attendances()->where('user_id', $user->id)->whereNull('left_at')->first();
+        $openBallots = GeneralMeetingBallot::query()
+            ->whereNull('closed_at')
+            ->where('method', BallotMethod::ELECTRONIC)
+            ->whereHas('agendaItem', fn ($query) => $query->where('general_meeting_id', $generalMeeting->id))
+            ->with('agendaItem')
+            ->get()
+            ->filter(fn (GeneralMeetingBallot $ballot) => $voting->slotsFor($ballot, $user) !== []);
 
         return response()->json(['data' => [
             'id' => $generalMeeting->id,
@@ -47,6 +65,21 @@ class GeneralMeetingShowController extends Controller
                 'until' => $generalMeeting->starts_at->toIso8601String(),
             ] : null,
             'minutes_url' => $generalMeeting->minutesUrl(),
+            'electronic_voting' => $generalMeeting->electronic_voting_open ? [
+                'conditions' => $generalMeeting->electronic_voting_conditions,
+                'join_online' => $generalMeeting->remoteAttendanceIsOpen(),
+                'attending' => $attendance !== null,
+                'online' => (bool) $attendance?->is_remote,
+                'stream_url' => $generalMeeting->remoteAttendanceIsOpen() ? $generalMeeting->electronic_stream_url : null,
+            ] : null,
+            'open_ballots' => $openBallots->map(fn (GeneralMeetingBallot $ballot) => [
+                'id' => $ballot->id,
+                'title' => $ballot->agendaItem->title,
+                'round' => $ballot->round,
+                'secret' => $ballot->is_secret,
+                'options' => collect($voting->options($ballot))->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all(),
+                'slots' => $voting->slotsFor($ballot, $user),
+            ])->values()->all(),
             'agenda' => $items->values()->map(fn (GeneralMeetingAgendaItem $item, int $index) => [
                 'number' => $index + 1,
                 'title' => $item->title,

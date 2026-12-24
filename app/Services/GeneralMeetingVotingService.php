@@ -9,6 +9,7 @@ use App\Enums\VoteChoice;
 use App\Models\GeneralMeeting;
 use App\Models\GeneralMeetingAgendaItem;
 use App\Models\GeneralMeetingBallot;
+use App\Models\GeneralMeetingBallotVote;
 use App\Models\GeneralMeetingCandidate;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -34,10 +35,14 @@ use InvalidArgumentException;
  */
 class GeneralMeetingVotingService
 {
-    public function open(GeneralMeetingAgendaItem $item, BallotMethod $method, ?User $by = null): GeneralMeetingBallot
+    public function open(GeneralMeetingAgendaItem $item, BallotMethod $method, ?User $by = null, bool $secret = false): GeneralMeetingBallot
     {
         if (! $item->type->isVoted()) {
             throw new InvalidArgumentException('This item has no vote.');
+        }
+
+        if ($method === BallotMethod::ELECTRONIC && ! $item->generalMeeting->electronic_voting_open) {
+            throw new InvalidArgumentException('Voting in the app isn\'t open for this meeting: the board has to open it with the invitation (art. 15.5).');
         }
 
         if ($item->openBallot()) {
@@ -72,7 +77,9 @@ class GeneralMeetingVotingService
         return $item->ballots()->create([
             'round' => ($last?->round ?? 0) + 1,
             'method' => $method,
+            'is_secret' => $method === BallotMethod::ELECTRONIC && $secret,
             'candidate_ids' => $candidates ?? null,
+            'slots' => $method->hasSlots() ? $this->liveSlots($item) : null,
             'eligible_votes' => $tally['votes'],
             'present_members' => $tally['present'],
             'represented_members' => $tally['present'] + $tally['proxy_votes'],
@@ -165,17 +172,159 @@ class GeneralMeetingVotingService
     }
 
     /**
-     * Who can vote in a roll call: every member with a vote in the room
-     * (unless they voted by mail already), and once more for each proxy
-     * they hold for a member who isn't here.
+     * Who can vote in a roll call or in the app, as frozen when the ballot
+     * opened.
      *
      * @return list<array{key: string, voter_id: int, on_behalf_of_id: int|null, label: string}>
      */
     public function rollCallSlots(GeneralMeetingBallot $ballot): array
     {
-        $meeting = $ballot->agendaItem->generalMeeting;
+        return $ballot->slots ?? $this->liveSlots($ballot->agendaItem);
+    }
+
+    /**
+     * The open app votes $user can cast on $ballot (their own, and one per
+     * proxy), and whether each is in already.
+     *
+     * @return list<array{key: string, label: string, voted: bool}>
+     */
+    public function slotsFor(GeneralMeetingBallot $ballot, User $user): array
+    {
+        $voted = $ballot->participations()->where('voter_id', $user->id)->pluck('slot')->all();
+
+        return collect($this->rollCallSlots($ballot))
+            ->where('voter_id', $user->id)
+            ->map(fn (array $slot) => ['key' => $slot['key'], 'label' => $slot['on_behalf_of_id'] ? $slot['label'] : 'Your own vote', 'voted' => in_array($slot['key'], $voted, true)])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * What can be voted: a VoteChoice value, or "candidate:<id>" and blank
+     * in an election.
+     *
+     * @return array<string, string>
+     */
+    public function options(GeneralMeetingBallot $ballot): array
+    {
+        if ($ballot->candidate_ids === null) {
+            return collect(VoteChoice::cases())->mapWithKeys(fn (VoteChoice $choice) => [$choice->value => $choice->getLabel()])->all();
+        }
+
+        $names = GeneralMeetingCandidate::query()->whereKey($ballot->candidate_ids)->pluck('name', 'id');
+
+        return [
+            ...collect($ballot->candidate_ids)->mapWithKeys(fn (int $id) => ["candidate:{$id}" => $names[$id] ?? '?'])->all(),
+            VoteChoice::BLANK->value => VoteChoice::BLANK->getLabel(),
+        ];
+    }
+
+    /**
+     * A vote in the app (art. 15.5): $user casts $slot - their own vote or
+     * one for a member who gave them a proxy - while they're at the meeting,
+     * in the room or online. Once per slot; in a secret ballot the vote isn't
+     * tied to anyone.
+     */
+    public function cast(GeneralMeetingBallot $ballot, User $user, string $slot, string $value): void
+    {
+        $this->assertOpen($ballot);
+
+        if ($ballot->method !== BallotMethod::ELECTRONIC) {
+            throw new InvalidArgumentException('This vote isn\'t held in the app.');
+        }
+
+        $mine = collect($this->rollCallSlots($ballot))->firstWhere('key', $slot);
+
+        if (! $mine || $mine['voter_id'] !== $user->id) {
+            throw new InvalidArgumentException('You can\'t cast that vote.');
+        }
+
+        if (! $ballot->agendaItem->generalMeeting->attendances()->where('user_id', $user->id)->whereNull('left_at')->exists()) {
+            throw new InvalidArgumentException('Join the meeting first: in the room, or online in the app.');
+        }
+
+        [$choice, $candidate] = $this->parse($ballot, $value);
+
+        DB::transaction(function () use ($ballot, $user, $slot, $mine, $choice, $candidate) {
+            $ballot->newQuery()->whereKey($ballot->id)->lockForUpdate()->first();
+
+            if ($ballot->participations()->where('slot', $slot)->exists()) {
+                throw new InvalidArgumentException('That vote is in already.');
+            }
+
+            $ballot->participations()->create(['slot' => $slot, 'voter_id' => $user->id]);
+            $ballot->votes()->create([
+                'source' => GeneralMeetingBallotVote::SOURCE_APP,
+                'voter_id' => $ballot->is_secret ? null : $mine['voter_id'],
+                'on_behalf_of_id' => $ballot->is_secret ? null : $mine['on_behalf_of_id'],
+                'choice' => $choice,
+                'candidate_id' => $candidate,
+            ]);
+        });
+    }
+
+    /**
+     * Ends a vote in the app: counts what came in, plus $paper - votes on
+     * paper from those who couldn't use the app - and decides.
+     *
+     * @param  array{blank?: int, invalid?: int, for?: int, against?: int, candidates?: array<int|string, int>}  $paper
+     */
+    public function closeElectronic(GeneralMeetingBallot $ballot, array $paper = [], ?User $by = null): GeneralMeetingBallot
+    {
+        $this->assertOpen($ballot);
+        $app = $this->appTotals($ballot);
+
+        return $this->record($ballot, [
+            'for' => $app['for'] + (int) ($paper['for'] ?? 0),
+            'against' => $app['against'] + (int) ($paper['against'] ?? 0),
+            'blank' => $app['blank'] + (int) ($paper['blank'] ?? 0),
+            'invalid' => (int) ($paper['invalid'] ?? 0),
+            'candidates' => collect($ballot->candidate_ids ?? [])->mapWithKeys(fn (int $id) => [$id => ($app['candidates'][$id] ?? 0) + (int) ($paper['candidates'][$id] ?? 0)])->all(),
+        ], $by);
+    }
+
+    /**
+     * The votes in the app so far.
+     *
+     * @return array{for: int, against: int, blank: int, candidates: array<int, int>, count: int}
+     */
+    public function appTotals(GeneralMeetingBallot $ballot): array
+    {
+        $votes = $ballot->votes()->where('source', GeneralMeetingBallotVote::SOURCE_APP)->get();
+
+        return [
+            'for' => $votes->where('choice', VoteChoice::FOR)->count(),
+            'against' => $votes->where('choice', VoteChoice::AGAINST)->count(),
+            'blank' => $votes->where('choice', VoteChoice::BLANK)->count(),
+            'candidates' => $votes->whereNotNull('candidate_id')->countBy('candidate_id')->all(),
+            'count' => $votes->count(),
+        ];
+    }
+
+    /**
+     * @return array{0: VoteChoice|null, 1: int|null}
+     */
+    private function parse(GeneralMeetingBallot $ballot, string $value): array
+    {
+        if (! array_key_exists($value, $this->options($ballot))) {
+            throw new InvalidArgumentException('That isn\'t one of the choices.');
+        }
+
+        return str_starts_with($value, 'candidate:') ? [null, (int) substr($value, 10)] : [VoteChoice::from($value), null];
+    }
+
+    /**
+     * Who can vote right now: every member with a vote at the meeting (in
+     * the room or online, unless they voted on the item by mail), and once
+     * more for each proxy they hold for a member who isn't here.
+     *
+     * @return list<array{key: string, voter_id: int, on_behalf_of_id: int|null, label: string}>
+     */
+    private function liveSlots(GeneralMeetingAgendaItem $item): array
+    {
+        $meeting = $item->generalMeeting;
         $present = $meeting->presentUserIds();
-        $mailed = $this->mailedVoterIds($ballot);
+        $mailed = $this->mailedVoterIds($item);
         $voters = User::query()
             ->whereIn('id', $meeting->attendances()->whereNull('left_at')->where('has_voting_rights', true)->pluck('user_id'))
             ->whereNotIn('id', $mailed)
@@ -276,7 +425,11 @@ class GeneralMeetingVotingService
     public function summary(GeneralMeetingBallot $ballot): string
     {
         if ($ballot->isOpen()) {
-            return "Round {$ballot->round}: open, {$ballot->eligible_votes} votes in the room or by mail";
+            $app = $ballot->method === BallotMethod::ELECTRONIC
+                ? ', '.$ballot->participations()->count().' of '.count($ballot->slots ?? []).' in the app so far'
+                : '';
+
+            return "Round {$ballot->round}: open, {$ballot->eligible_votes} votes in the room or by mail{$app}";
         }
 
         $outcome = $ballot->outcome->getLabel();
@@ -309,15 +462,15 @@ class GeneralMeetingVotingService
      */
     private function maxRoomVotes(GeneralMeetingBallot $ballot): int
     {
-        return max(0, $ballot->eligible_votes - count($this->mailedVoterIds($ballot)));
+        return max(0, $ballot->eligible_votes - count($this->mailedVoterIds($ballot->agendaItem)));
     }
 
     /**
      * @return list<int>
      */
-    private function mailedVoterIds(GeneralMeetingBallot $ballot): array
+    private function mailedVoterIds(GeneralMeetingAgendaItem $item): array
     {
-        return $ballot->agendaItem->advanceChoices()
+        return $item->advanceChoices()
             ->join('general_meeting_advance_votes', 'general_meeting_advance_votes.id', '=', 'general_meeting_advance_choices.advance_vote_id')
             ->pluck('general_meeting_advance_votes.user_id')
             ->unique()

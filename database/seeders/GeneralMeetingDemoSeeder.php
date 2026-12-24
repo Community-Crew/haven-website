@@ -92,6 +92,10 @@ class GeneralMeetingDemoSeeder extends Seeder
             'location' => 'Gemeenschapsruimte',
             'advance_voting_open' => true,
             'advance_voting_email' => 'alv@example.test',
+            // Voting in the app (art. 15.5), with the conditions in the invitation.
+            'electronic_voting_open' => true,
+            'electronic_voting_conditions' => GeneralMeeting::DEFAULT_ELECTRONIC_CONDITIONS,
+            'electronic_stream_url' => 'https://meet.example.test/demo-alv',
         ]);
 
         // Ivo's appeal is on the agenda; Jelle's isn't, so he's turned away.

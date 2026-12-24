@@ -5,7 +5,6 @@ namespace App\Filament\Resources\GeneralMeetings\RelationManagers;
 use App\Enums\AgendaItemType;
 use App\Enums\BallotMethod;
 use App\Enums\BallotOutcome;
-use App\Enums\VoteChoice;
 use App\Filament\Resources\GeneralMeetings\GeneralMeetingResource;
 use App\Models\GeneralMeetingAgendaItem;
 use App\Models\GeneralMeetingBallot;
@@ -24,6 +23,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -138,20 +138,32 @@ class AgendaItemsRelationManager extends RelationManager
                     ->schema([
                         Select::make('method')
                             ->label('How')
-                            ->options(BallotMethod::class)
-                            ->default(fn (GeneralMeetingAgendaItem $record) => $record->type === AgendaItemType::ELECTION ? BallotMethod::PAPER : BallotMethod::ORAL)
-                            ->helperText('Art. 17.7: oral, unless the chair chooses ballot papers; in an election any voter may ask for them.')
+                            ->options(fn () => collect(BallotMethod::cases())
+                                ->reject(fn (BallotMethod $method) => $method === BallotMethod::ELECTRONIC && ! $this->getOwnerRecord()->electronic_voting_open)
+                                ->mapWithKeys(fn (BallotMethod $method) => [$method->value => $method->getLabel()]))
+                            ->default(fn (GeneralMeetingAgendaItem $record) => match (true) {
+                                $this->getOwnerRecord()->electronic_voting_open => BallotMethod::ELECTRONIC->value,
+                                $record->type === AgendaItemType::ELECTION => BallotMethod::PAPER->value,
+                                default => BallotMethod::ORAL->value,
+                            })
+                            ->helperText('Art. 17.7: oral, unless the chair chooses ballot papers; in an election any voter may ask for them. In the app when the meeting opened that (art. 15.5).')
+                            ->live()
                             ->required(),
+                        Toggle::make('secret')
+                            ->label('Secret')
+                            ->helperText('Who voted is kept, what they voted isn\'t. Use it where you would use ballot papers: always for people (art. 17.7) when anyone asks.')
+                            ->default(fn (GeneralMeetingAgendaItem $record) => $record->type === AgendaItemType::ELECTION)
+                            ->visible(fn (Get $get) => $get('method') === BallotMethod::ELECTRONIC->value || $get('method') === BallotMethod::ELECTRONIC),
                     ])
                     ->action(fn (GeneralMeetingAgendaItem $record, array $data) => self::attempt(function () use ($voting, $record, $data) {
-                        $ballot = $voting->open($record, $data['method'] instanceof BallotMethod ? $data['method'] : BallotMethod::from($data['method']), auth()->user());
+                        $ballot = $voting->open($record, $data['method'] instanceof BallotMethod ? $data['method'] : BallotMethod::from($data['method']), auth()->user(), (bool) ($data['secret'] ?? false));
                         Notification::make()->title("Vote open: {$ballot->eligible_votes} votes in the room or by mail")->success()->send();
                     })),
                 Action::make('recordResult')
                     ->label('Record result')
                     ->icon(Heroicon::CheckCircle)
                     ->color('success')
-                    ->visible(fn (GeneralMeetingAgendaItem $record) => ($ballot = $record->openBallot()) && $ballot->method !== BallotMethod::ROLL_CALL)
+                    ->visible(fn (GeneralMeetingAgendaItem $record) => ($ballot = $record->openBallot()) && ! $ballot->method->hasSlots())
                     ->authorize($canRun)
                     ->modalHeading(fn (GeneralMeetingAgendaItem $record) => "Result: {$record->title}")
                     ->modalDescription(fn (GeneralMeetingAgendaItem $record) => self::resultDescription($voting, $record->openBallot()))
@@ -179,6 +191,31 @@ class AgendaItemsRelationManager extends RelationManager
                             ->mapWithKeys(fn (array $slot) => [$slot['key'] => $data[self::slotField($slot['key'])] ?? null])
                             ->all();
                         $voting->recordRollCall($ballot, $votes, auth()->user());
+                        Notification::make()->title($voting->summary($ballot->fresh()))->success()->send();
+                    })),
+                Action::make('closeAppVote')
+                    ->label('Close vote')
+                    ->icon(Heroicon::LockClosed)
+                    ->color('success')
+                    ->visible(fn (GeneralMeetingAgendaItem $record) => $record->openBallot()?->method === BallotMethod::ELECTRONIC)
+                    ->authorize($canRun)
+                    ->modalHeading(fn (GeneralMeetingAgendaItem $record) => "Close the vote: {$record->title}")
+                    ->modalDescription(function (GeneralMeetingAgendaItem $record) use ($voting) {
+                        $ballot = $record->openBallot();
+                        $in = $ballot->participations()->count();
+                        $of = count($ballot->slots ?? []);
+
+                        return "{$in} of {$of} votes are in the app. Below only the paper votes of those who couldn't use it - not of anyone who voted in the app. ".self::resultDescription($voting, $ballot);
+                    })
+                    ->schema(fn (GeneralMeetingAgendaItem $record) => [
+                        Section::make('On paper')->collapsed()->schema(self::resultFields($record->openBallot())),
+                    ])
+                    ->action(fn (GeneralMeetingAgendaItem $record, array $data) => self::attempt(function () use ($voting, $record, $data) {
+                        $ballot = $record->openBallot();
+                        $paper = $ballot->candidate_ids === null
+                            ? $data
+                            : [...$data, 'candidates' => collect($ballot->candidate_ids)->mapWithKeys(fn (int $id) => [$id => (int) ($data["candidate_{$id}"] ?? 0)])->all()];
+                        $voting->closeElectronic($ballot, $paper, auth()->user());
                         Notification::make()->title($voting->summary($ballot->fresh()))->success()->send();
                     })),
                 Action::make('drawLot')
@@ -270,12 +307,7 @@ class AgendaItemsRelationManager extends RelationManager
      */
     private static function rollCallFields(GeneralMeetingVotingService $voting, GeneralMeetingBallot $ballot): array
     {
-        $options = $ballot->candidate_ids === null
-            ? collect(VoteChoice::cases())->mapWithKeys(fn (VoteChoice $choice) => [$choice->value => $choice->getLabel()])->all()
-            : [
-                ...GeneralMeetingCandidate::query()->whereKey($ballot->candidate_ids)->pluck('name', 'id')->mapWithKeys(fn ($name, $id) => ["candidate:{$id}" => $name])->all(),
-                VoteChoice::BLANK->value => VoteChoice::BLANK->getLabel(),
-            ];
+        $options = $voting->options($ballot);
 
         return [Grid::make(2)->schema(collect($voting->rollCallSlots($ballot))
             ->map(fn (array $slot) => Select::make(self::slotField($slot['key']))->label($slot['label'])->options($options))

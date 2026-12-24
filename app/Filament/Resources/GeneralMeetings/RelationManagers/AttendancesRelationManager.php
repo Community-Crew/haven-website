@@ -63,6 +63,12 @@ class AttendancesRelationManager extends RelationManager
                         default => 'gray',
                     }),
                 TextColumn::make('member_number')->label('#')->placeholder('-'),
+                IconColumn::make('is_remote')
+                    ->label('Online')
+                    ->boolean()
+                    ->trueIcon(Heroicon::Signal)
+                    ->falseIcon(Heroicon::BuildingOffice)
+                    ->tooltip(fn ($record) => $record->is_remote ? 'Took part online in the app (art. 15.5)' : 'In the room'),
                 IconColumn::make('has_voting_rights')->label('Can vote')->boolean(),
                 TextColumn::make('arrived_at')->label('Arrived')->dateTime('H:i'),
                 TextColumn::make('left_at')->label('Left')->dateTime('H:i')->placeholder('Still here'),

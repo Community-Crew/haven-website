@@ -336,3 +336,111 @@ it('adds an election with its candidates from the agenda tab', function () {
     expect($item->type)->toBe(AgendaItemType::ELECTION)
         ->and($item->candidates()->pluck('name')->all())->toBe([$member->name, 'Externe kandidaat']);
 });
+
+it('only holds a vote in the app when the meeting opened it (art. 15.5)', function () {
+    voters(2);
+    $item = item();
+
+    expect(fn () => $this->voting->open($item, BallotMethod::ELECTRONIC))->toThrow(InvalidArgumentException::class, 'art. 15.5');
+
+    $this->meeting->update(['electronic_voting_open' => true]);
+
+    expect($this->voting->open($item->fresh(), BallotMethod::ELECTRONIC)->slots)->toHaveCount(2);
+});
+
+it('lets members vote in the app, once per vote and proxy, and adds paper votes', function () {
+    $this->meeting->update(['electronic_voting_open' => true]);
+    [$anna, $bram, $cees] = voters(3);
+    $absent = voter(present: false);
+    $this->meeting->proxies()->create(['grantor_id' => $absent->id, 'proxy_id' => $bram->id]);
+    $item = item();
+    $ballot = $this->voting->open($item, BallotMethod::ELECTRONIC);
+
+    $this->actingAs($bram)
+        ->getJson("/api/v1/general-meetings/{$this->meeting->id}")
+        ->assertOk()
+        ->assertJsonPath('data.open_ballots.0.id', $ballot->id)
+        ->assertJsonCount(2, 'data.open_ballots.0.slots');
+
+    $this->actingAs($bram)->postJson("/api/v1/general-meeting-ballots/{$ballot->id}/votes", ['slot' => (string) $bram->id, 'choice' => 'for'])
+        ->assertOk()
+        ->assertJsonPath('data.slots.0.voted', true);
+    $this->actingAs($bram)->postJson("/api/v1/general-meeting-ballots/{$ballot->id}/votes", ['slot' => "{$bram->id}:{$absent->id}", 'choice' => 'for'])->assertOk();
+    $this->actingAs($anna)->postJson("/api/v1/general-meeting-ballots/{$ballot->id}/votes", ['slot' => (string) $anna->id, 'choice' => 'against'])->assertOk();
+
+    // Not twice, not someone else's vote, not a made-up choice.
+    $this->actingAs($anna)->postJson("/api/v1/general-meeting-ballots/{$ballot->id}/votes", ['slot' => (string) $anna->id, 'choice' => 'for'])->assertStatus(422);
+    $this->actingAs($anna)->postJson("/api/v1/general-meeting-ballots/{$ballot->id}/votes", ['slot' => (string) $cees->id, 'choice' => 'for'])->assertStatus(422);
+    $this->actingAs($cees)->postJson("/api/v1/general-meeting-ballots/{$ballot->id}/votes", ['slot' => (string) $cees->id, 'choice' => 'maybe'])->assertStatus(422);
+
+    // Cees had no phone: one against on paper.
+    $this->voting->closeElectronic($ballot, ['against' => 1]);
+
+    expect($this->voting->totals($ballot->fresh()))->toMatchArray(['for' => 2, 'against' => 2])
+        ->and($ballot->fresh()->outcome)->toBe(BallotOutcome::REJECTED)
+        ->and(fn () => $this->voting->closeElectronic($ballot->fresh()))->toThrow(InvalidArgumentException::class, 'already closed');
+});
+
+it('keeps a secret vote in the app apart from who cast it', function () {
+    $this->meeting->update(['electronic_voting_open' => true]);
+    [$anna] = voters(2);
+    $item = item(AgendaItemType::ELECTION, ['Ans', 'Bob']);
+    $ballot = $this->voting->open($item, BallotMethod::ELECTRONIC, secret: true);
+
+    $this->voting->cast($ballot, $anna, (string) $anna->id, 'candidate:'.candidateId($item, 'Bob'));
+
+    expect($ballot->participations()->where('voter_id', $anna->id)->exists())->toBeTrue()
+        ->and($ballot->votes()->first()->voter_id)->toBeNull()
+        ->and($ballot->votes()->first()->candidate_id)->toBe(candidateId($item, 'Bob'));
+});
+
+it('lets members take part online and vote, and moves them into the room at the door', function () {
+    $this->meeting->update(['electronic_voting_open' => true, 'starts_at' => now()->subMinutes(5), 'electronic_stream_url' => 'https://meet.example.com/alv']);
+    $member = voter(present: false);
+
+    $this->actingAs($member)
+        ->getJson("/api/v1/general-meetings/{$this->meeting->id}")
+        ->assertJsonPath('data.electronic_voting.join_online', true)
+        ->assertJsonPath('data.electronic_voting.attending', false)
+        ->assertJsonPath('data.electronic_voting.stream_url', 'https://meet.example.com/alv');
+
+    $this->actingAs($member)->postJson("/api/v1/general-meetings/{$this->meeting->id}/remote")->assertOk()->assertJsonPath('data.remote', true);
+
+    expect($this->meeting->tally()['present'])->toBe(1);
+
+    $ballot = $this->voting->open(item(), BallotMethod::ELECTRONIC);
+    $this->voting->cast($ballot, $member, (string) $member->id, 'for');
+
+    // At the door: in the room from now.
+    $scan = app(GeneralMeetingService::class)->scan($this->meeting, app(MemberCardService::class)->payload($member));
+
+    expect($scan['result'])->toBe('arrived')
+        ->and($this->meeting->attendances()->whereNull('left_at')->sole()->is_remote)->toBeFalse()
+        ->and(app(GeneralMeetingService::class)->leaveRemotely($this->meeting, $member))->toBeFalse();
+});
+
+it('refuses taking part online when the meeting did not open it', function () {
+    $this->meeting->update(['starts_at' => now()]);
+    $member = voter(present: false);
+
+    $this->actingAs($member)->postJson("/api/v1/general-meetings/{$this->meeting->id}/remote")->assertStatus(422);
+});
+
+it('opens and closes a vote in the app from the agenda tab', function () {
+    $this->meeting->update(['electronic_voting_open' => true]);
+    [$anna] = voters(2);
+    $item = item();
+    $this->actingAs(votingBoard());
+
+    $page = Livewire::test(AgendaItemsRelationManager::class, ['ownerRecord' => $this->meeting, 'pageClass' => ViewGeneralMeeting::class])
+        ->callTableAction('openVote', $item, data: ['method' => BallotMethod::ELECTRONIC->value, 'secret' => false])
+        ->assertHasNoTableActionErrors();
+
+    $this->voting->cast($item->openBallot(), $anna, (string) $anna->id, 'for');
+
+    $page->callTableAction('closeAppVote', $item, data: ['for' => 0, 'against' => 0, 'blank' => 0, 'invalid' => 0])
+        ->assertHasNoTableActionErrors();
+
+    expect($item->lastBallot()->outcome)->toBe(BallotOutcome::ADOPTED)
+        ->and($item->lastBallot()->method)->toBe(BallotMethod::ELECTRONIC);
+});

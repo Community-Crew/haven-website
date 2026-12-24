@@ -5,8 +5,9 @@ namespace App\Enums;
 use Filament\Support\Contracts\HasLabel;
 
 /**
- * How a ballot is held (statutes art. 17.7). Voting digitally in the room
- * isn't one of them: the statutes don't provide for it (yet).
+ * How a ballot is held: orally or with ballot papers (statutes art. 17.7),
+ * or in the app when the board opened voting by electronic means with the
+ * invitation (art. 15.5).
  */
 enum BallotMethod: string implements HasLabel
 {
@@ -14,6 +15,16 @@ enum BallotMethod: string implements HasLabel
     case PAPER = 'paper';
     case ROLL_CALL = 'roll_call';
     case ACCLAMATION = 'acclamation';
+    // Through the app, when the board opened that for the meeting (art. 15.5).
+    case ELECTRONIC = 'electronic';
+
+    /**
+     * Ballots that know who could vote by name, frozen when they open.
+     */
+    public function hasSlots(): bool
+    {
+        return in_array($this, [self::ROLL_CALL, self::ELECTRONIC], true);
+    }
 
     public function getLabel(): string
     {
@@ -22,6 +33,7 @@ enum BallotMethod: string implements HasLabel
             self::PAPER => 'Closed ballot papers',
             self::ROLL_CALL => 'Roll call (per member)',
             self::ACCLAMATION => 'Acclamation',
+            self::ELECTRONIC => 'In the app (art. 15.5)',
         };
     }
 }
