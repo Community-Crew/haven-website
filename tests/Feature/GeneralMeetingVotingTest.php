@@ -512,6 +512,7 @@ it('has a Dutch translation for every text of the general meetings', function ()
         app_path('Filament/Support/PhotoActions.php'),
         ...array_map(fn ($enum) => app_path("Enums/{$enum}.php"), ['AttendanceCapacity', 'AgendaItemType', 'BallotMethod', 'VoteChoice', 'BallotOutcome']),
         resource_path('views/filament/pages/check-member-card.blade.php'),
+        resource_path('views/filament/forms/camera-photo.blade.php'),
     ];
 
     $missing = [];

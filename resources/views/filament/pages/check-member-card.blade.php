@@ -80,10 +80,15 @@
                 this.stream = null
             },
          }"
-         x-on:livewire:navigating.window="stop()">
+         x-on:livewire:navigating.window="stop()"
+         {{-- Looking someone up: the camera is what's needed, straight away. --}}
+         @if ($target === 'open') x-init="supported && start()" @endif>
         <section class="mc__panel">
             <select class="mc__select" wire:model.live="target" aria-label="Activity or meeting">
                 <option value="">Only check the pass</option>
+                @if ($this->canOpenHolders())
+                    <option value="open">{{ __('Open the person in the admin') }}</option>
+                @endif
                 @if ($meetings = $this->meetingOptions())
                     <optgroup label="{{ __('General meeting (in and out)') }}">
                         @foreach ($meetings as $id => $label)
@@ -220,6 +225,13 @@
                         @elseif ($result['member']['is_resident'])
                             Resident, not a member · no voting rights
                         @endif
+                    </div>
+                @endif
+                @if ($url = $this->holderUrl())
+                    <div style="margin-top: 1rem">
+                        <x-filament::button tag="a" :href="$url" wire:navigate icon="heroicon-m-user" color="gray">
+                            {{ __('Open :name', ['name' => $result['member']['name'] ?? '']) }}
+                        </x-filament::button>
                     </div>
                 @endif
                 <div class="mc__message">

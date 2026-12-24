@@ -24,6 +24,7 @@ class EditUser extends EditRecord
         return [
             ViewAction::make(),
             PhotoActions::manage(),
+            PhotoActions::takeWithCamera(),
             DeleteAction::make(),
         ];
     }

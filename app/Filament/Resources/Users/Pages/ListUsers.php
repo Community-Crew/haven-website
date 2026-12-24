@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users\Pages;
 
 use App\Enums\MembershipStatus;
+use App\Filament\Pages\CheckMemberCard;
 use App\Filament\Resources\MemberTypes\MemberTypeResource;
 use App\Filament\Resources\Sublets\SubletResource;
 use App\Filament\Resources\Users\UserResource;
@@ -36,6 +37,13 @@ class ListUsers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            // The quickest way to someone standing in front of you: their pass.
+            Action::make('findByPass')
+                ->label(__('Find by pass'))
+                ->icon(Heroicon::QrCode)
+                ->color('gray')
+                ->visible(fn () => CheckMemberCard::canAccess())
+                ->url(fn () => CheckMemberCard::getUrl(['open' => 1])),
             Action::make('verifyMembers')
                 ->label('Verify members')
                 ->icon(Heroicon::Identification)

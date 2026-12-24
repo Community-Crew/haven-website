@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\Users\UserResource;
 use App\Models\AgendaItem;
 use App\Models\GeneralMeeting;
 use App\Services\ActivityRegistrationService;
@@ -67,12 +68,23 @@ class CheckMemberCard extends Page
     public ?array $meetingScan = null;
 
     /**
-     * What the dropdown points at: '', 'activity:<id>' or 'meeting:<id>'.
+     * What the dropdown points at: '', 'open' (go to the person in the
+     * admin), 'activity:<id>' or 'meeting:<id>'.
      */
     public string $target = '';
 
+    /**
+     * Whose pass was scanned last, when it's a real one (a valid code) and
+     * the scanner may open them in the admin.
+     */
+    public ?int $holderId = null;
+
     public function mount(): void
     {
+        if (request()->boolean('open') && UserResource::canViewAny()) {
+            $this->target = 'open';
+        }
+
         $meeting = request()->integer('meeting');
 
         if ($meeting && $this->meetingFor($meeting)) {
@@ -104,6 +116,24 @@ class CheckMemberCard extends Page
         $this->meetingScan = $meeting ? $meetings->scan($meeting, $code, auth()->user()) : null;
         $this->checkedCount++;
         $this->code = '';
+
+        // An expired code (a screenshot) doesn't open anyone: only a live pass.
+        [$pass, $holder] = $cards->resolve($code);
+        $this->holderId = $pass === 'valid' && $holder && auth()->user()->can('view', $holder) ? $holder->id : null;
+
+        if ($this->target === 'open' && $this->holderId) {
+            $this->redirect(UserResource::getUrl('view', ['record' => $this->holderId]), navigate: true);
+        }
+    }
+
+    public function holderUrl(): ?string
+    {
+        return $this->holderId ? UserResource::getUrl('view', ['record' => $this->holderId]) : null;
+    }
+
+    public function canOpenHolders(): bool
+    {
+        return UserResource::canViewAny();
     }
 
     public function clear(): void
@@ -111,6 +141,7 @@ class CheckMemberCard extends Page
         $this->result = null;
         $this->checkIn = null;
         $this->meetingScan = null;
+        $this->holderId = null;
     }
 
     private function meetingFor(int $id): ?GeneralMeeting

@@ -26,6 +26,7 @@ class ViewUser extends ViewRecord
             MembershipReviewActions::appointHonorary(),
             EditAction::make(),
             PhotoActions::manage(),
+            PhotoActions::takeWithCamera(),
             ActionGroup::make(PhoneActions::all())
                 ->label('Phone')
                 ->icon('heroicon-m-device-phone-mobile')

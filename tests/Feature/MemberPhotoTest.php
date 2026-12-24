@@ -4,7 +4,9 @@ use App\Enums\MembershipStatus;
 use App\Filament\Pages\CheckMemberCard;
 use App\Filament\Resources\Media\MediaResource;
 use App\Filament\Resources\Media\Pages\ListMedia;
+use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\Pages\ViewUser;
+use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\EnsureUserAcceptedPrivacyPolicy;
 use App\Http\Middleware\ValidateKeycloakToken;
 use App\Models\Media;
@@ -119,4 +121,65 @@ it('keeps member photos out of the media library', function () {
         ->assertCanNotSeeTableRecords([$this->photo]);
 
     $this->get(MediaResource::getUrl('view', ['record' => $this->photo]))->assertNotFound();
+});
+
+it('takes the photo with the camera in the admin', function () {
+    $image = imagecreatetruecolor(600, 800);
+    ob_start();
+    imagejpeg($image);
+    $jpeg = 'data:image/jpeg;base64,'.base64_encode(ob_get_clean());
+
+    $this->actingAs(photoUser(['View:User', 'ViewAny:User']));
+    Livewire::test(ViewUser::class, ['record' => $this->member->getRouteKey()])->assertActionHidden('memberPhotoCamera');
+
+    $this->actingAs(photoUser(['View:User', 'ViewAny:User', User::PHOTO_PERMISSION]));
+    Livewire::test(ViewUser::class, ['record' => $this->member->getRouteKey()])
+        ->callAction('memberPhotoCamera', data: ['snapshot' => $jpeg])
+        ->assertHasNoActionErrors();
+
+    expect($this->member->fresh()->photo()->is($this->photo))->toBeFalse()
+        ->and(Media::find($this->photo->id))->toBeNull();
+
+    // Anything but an image from the camera is refused.
+    $before = $this->member->fresh()->photo()->id;
+    Livewire::test(ViewUser::class, ['record' => $this->member->getRouteKey()])
+        ->callAction('memberPhotoCamera', data: ['snapshot' => 'data:image/jpeg;base64,'.base64_encode('not an image')]);
+    Livewire::test(ViewUser::class, ['record' => $this->member->getRouteKey()])
+        ->callAction('memberPhotoCamera', data: ['snapshot' => 'data:text/html;base64,'.base64_encode('<b>x</b>')]);
+
+    expect($this->member->fresh()->photo()->id)->toBe($before);
+});
+
+it('opens the person in the admin straight from a pass scan', function () {
+    $this->actingAs(photoUser(['View:User', 'ViewAny:User', 'View:CheckMemberCard']));
+    $passes = app(MemberCardService::class);
+
+    Livewire::withQueryParams(['open' => 1])
+        ->test(CheckMemberCard::class)
+        ->assertSet('target', 'open')
+        ->set('code', $passes->payload($this->member))
+        ->call('check')
+        ->assertRedirect(UserResource::getUrl('view', ['record' => $this->member]));
+
+    // Only checking: a button to the person instead.
+    Livewire::withQueryParams([])
+        ->test(CheckMemberCard::class)
+        ->set('code', $passes->payload($this->member))
+        ->call('check')
+        ->assertNoRedirect()
+        ->assertSee('Open '.$this->member->name);
+
+    // A code that's gone stale (a screenshot) opens nobody.
+    Livewire::withQueryParams(['open' => 1])
+        ->test(CheckMemberCard::class)
+        ->set('code', 'HAVEN2:'.$this->member->id.':00000000')
+        ->call('check')
+        ->assertNoRedirect()
+        ->assertSet('holderId', null);
+});
+
+it('links from the members list to finding someone by their pass', function () {
+    $this->actingAs(photoUser(['View:User', 'ViewAny:User', 'View:CheckMemberCard']));
+
+    Livewire::test(ListUsers::class)->assertActionVisible('findByPass');
 });
