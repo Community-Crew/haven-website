@@ -18,6 +18,7 @@ use App\Filament\Resources\BoardPositions\BoardPositionResource;
 use App\Filament\Resources\BoardPositionSignatures\BoardPositionSignatureResource;
 use App\Filament\Resources\Commissions\CommissionResource;
 use App\Filament\Resources\FaqCategories\FaqCategoryResource;
+use App\Filament\Resources\GeneralMeetings\GeneralMeetingResource;
 use App\Filament\Resources\Media\MediaResource;
 use App\Filament\Resources\MemberTypes\MemberTypeResource;
 use App\Filament\Resources\QrCodes\QrCodeResource;
@@ -93,6 +94,7 @@ final class Workspaces
             ]),
 
             self::workspace('board', 'Board', 'heroicon-o-briefcase', [
+                self::tab('ALV', fn () => GeneralMeetingResource::getUrl('index'), fn () => GeneralMeetingResource::canViewAny(), ['resources.general-meetings.*']),
                 self::tab('Positions', fn () => BoardPositionResource::getUrl('index'), fn () => BoardPositionResource::canViewAny(), ['resources.board-positions.*']),
                 self::tab('Who holds them', fn () => BoardPositionAssignmentResource::getUrl('index'), fn () => BoardPositionAssignmentResource::canViewAny(), ['resources.board-position-assignments.*']),
                 self::tab('NDA signatures', fn () => BoardPositionSignatureResource::getUrl('index'), fn () => BoardPositionSignatureResource::canViewAny(), ['resources.board-position-signatures.*']),
