@@ -17,10 +17,21 @@ class UseUserLocale
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($user = $request->user()) {
-            app()->setLocale($user->preferredLocale());
+        $user = $request->user();
+
+        if (! $user) {
+            return $next($request);
         }
 
-        return $next($request);
+        // Put back afterwards, so nothing after this request (a queued job in
+        // the same worker, the next test) carries on in their language.
+        $previous = app()->getLocale();
+        app()->setLocale($user->preferredLocale());
+
+        try {
+            return $next($request);
+        } finally {
+            app()->setLocale($previous);
+        }
     }
 }

@@ -12,6 +12,7 @@ use App\Models\GeneralMeetingCandidate;
 use App\Models\User;
 use App\Services\GeneralMeetingVotingService;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -112,7 +113,12 @@ class AgendaItemsRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('position')->label('#')->state(fn ($record, $rowLoop) => $rowLoop->iteration),
                 TextColumn::make('title')->label(__('Title'))->wrap()->description(fn (GeneralMeetingAgendaItem $record) => $record->type->getLabel()),
-                IconColumn::make('document_path')->label(__('Doc'))->boolean()->state(fn (GeneralMeetingAgendaItem $record) => $record->document_path !== null),
+                IconColumn::make('document_path')
+                    ->label(__('Doc'))
+                    ->icon(Heroicon::PaperClip)
+                    ->color('gray')
+                    ->state(fn (GeneralMeetingAgendaItem $record) => $record->document_path !== null ?: null)
+                    ->tooltip(fn (GeneralMeetingAgendaItem $record) => $record->document_name),
                 TextColumn::make('result')
                     ->label(__('Vote'))
                     ->wrap()
@@ -247,10 +253,12 @@ class AgendaItemsRelationManager extends RelationManager
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel(__('Close'))
                     ->modalContent(fn (GeneralMeetingAgendaItem $record) => new HtmlString('<ol style="list-style:decimal;padding-left:1.25rem">'.$record->ballots->map(fn (GeneralMeetingBallot $ballot) => '<li>'.e($ballot->method->getLabel().' · '.$voting->summary($ballot)).'</li>')->join('').'</ol>')),
-                EditAction::make()->authorize($canRun),
-                DeleteAction::make()
-                    ->authorize($canRun)
-                    ->visible(fn (GeneralMeetingAgendaItem $record) => ! $record->ballots()->exists()),
+                ActionGroup::make([
+                    EditAction::make()->authorize($canRun),
+                    DeleteAction::make()
+                        ->authorize($canRun)
+                        ->visible(fn (GeneralMeetingAgendaItem $record) => ! $record->ballots()->exists()),
+                ]),
             ]);
     }
 

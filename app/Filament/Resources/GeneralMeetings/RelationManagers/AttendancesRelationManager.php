@@ -8,12 +8,14 @@ use App\Models\GeneralMeetingAttendance;
 use App\Models\User;
 use App\Services\GeneralMeetingService;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -55,6 +57,8 @@ class AttendancesRelationManager extends RelationManager
                 TextColumn::make('name')
                     ->label(__('Name'))
                     ->state(fn (GeneralMeetingAttendance $record) => $record->displayName())
+                    ->weight(FontWeight::SemiBold)
+                    ->description(fn (GeneralMeetingAttendance $record) => $record->member_number ? '#'.$record->member_number : null)
                     ->searchable(query: fn (Builder $query, string $search) => $query->where(fn ($query) => $query
                         ->where('guest_name', 'ilike', "%{$search}%")
                         ->orWhereHas('user', fn ($user) => $user->where('name', 'ilike', "%{$search}%")))),
@@ -66,19 +70,23 @@ class AttendancesRelationManager extends RelationManager
                         AttendanceCapacity::APPEAL => 'warning',
                         default => 'gray',
                     }),
-                TextColumn::make('member_number')->label('#')->placeholder('-'),
-                IconColumn::make('is_remote')
-                    ->label(__('Online'))
+                TextColumn::make('is_remote')
+                    ->label(__('Where'))
+                    ->badge()
+                    ->color(fn (GeneralMeetingAttendance $record) => $record->is_remote ? 'info' : 'gray')
+                    ->icon(fn (GeneralMeetingAttendance $record) => $record->is_remote ? Heroicon::Signal : null)
+                    ->state(fn (GeneralMeetingAttendance $record) => $record->is_remote ? __('Online') : __('In the room'))
+                    ->tooltip(fn (GeneralMeetingAttendance $record) => $record->is_remote ? __('Took part online in the app (art. 15.5)') : null),
+                IconColumn::make('has_voting_rights')
+                    ->label(__('Can vote'))
                     ->boolean()
-                    ->trueIcon(Heroicon::Signal)
-                    ->falseIcon(Heroicon::BuildingOffice)
-                    ->tooltip(fn ($record) => $record->is_remote ? __('Took part online in the app (art. 15.5)') : __('In the room')),
-                IconColumn::make('has_voting_rights')->label(__('Can vote'))->boolean(),
-                TextColumn::make('arrived_at')->label(__('Arrived'))->dateTime('H:i'),
-                TextColumn::make('left_at')->label(__('Left'))->dateTime('H:i')->placeholder(__('Still here')),
-                TextColumn::make('duration')
+                    ->falseIcon(Heroicon::Minus)
+                    ->falseColor('gray'),
+                TextColumn::make('arrived_at')
                     ->label(__('Time'))
-                    ->state(fn (GeneralMeetingAttendance $record) => self::duration($record)),
+                    ->state(fn (GeneralMeetingAttendance $record) => $record->arrived_at->format('H:i').' – '.($record->left_at?->format('H:i') ?? __('still here')))
+                    ->description(fn (GeneralMeetingAttendance $record) => self::duration($record))
+                    ->color(fn (GeneralMeetingAttendance $record) => $record->left_at ? 'gray' : null),
             ])
             ->filters([
                 SelectFilter::make('capacity')->label(__('As'))->options(AttendanceCapacity::class),
@@ -149,22 +157,24 @@ class AttendancesRelationManager extends RelationManager
                     ->action(fn () => $this->exportCsv()),
             ])
             ->recordActions([
-                Action::make('leave')
-                    ->label(__('Check out'))
-                    ->icon(Heroicon::ArrowRightStartOnRectangle)
-                    ->color('gray')
-                    ->visible(fn (GeneralMeetingAttendance $record) => $record->left_at === null)
-                    ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
-                    ->action(fn (GeneralMeetingAttendance $record) => $record->update(['left_at' => now()])),
-                EditAction::make()
-                    ->label(__('Correct times'))
-                    ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
-                    ->schema([
-                        DateTimePicker::make('arrived_at')->label(__('Arrived'))->seconds(false)->required(),
-                        DateTimePicker::make('left_at')->label(__('Left'))->seconds(false)->after('arrived_at'),
-                    ]),
-                DeleteAction::make()
-                    ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord())),
+                ActionGroup::make([
+                    Action::make('leave')
+                        ->label(__('Check out'))
+                        ->icon(Heroicon::ArrowRightStartOnRectangle)
+                        ->color('gray')
+                        ->visible(fn (GeneralMeetingAttendance $record) => $record->left_at === null)
+                        ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
+                        ->action(fn (GeneralMeetingAttendance $record) => $record->update(['left_at' => now()])),
+                    EditAction::make()
+                        ->label(__('Correct times'))
+                        ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
+                        ->schema([
+                            DateTimePicker::make('arrived_at')->label(__('Arrived'))->seconds(false)->required(),
+                            DateTimePicker::make('left_at')->label(__('Left'))->seconds(false)->after('arrived_at'),
+                        ]),
+                    DeleteAction::make()
+                        ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord())),
+                ]),
             ]);
     }
 

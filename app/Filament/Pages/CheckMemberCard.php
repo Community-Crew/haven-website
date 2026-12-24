@@ -126,6 +126,31 @@ class CheckMemberCard extends Page
         }
     }
 
+    /**
+     * The mode buttons: 'check', 'open', 'meeting' or 'activity'.
+     */
+    public function mode(): string
+    {
+        return match (true) {
+            $this->target === 'open' => 'open',
+            str_starts_with($this->target, 'meeting:') => 'meeting',
+            str_starts_with($this->target, 'activity:') => 'activity',
+            default => 'check',
+        };
+    }
+
+    public function setMode(string $mode): void
+    {
+        $this->target = match ($mode) {
+            'open' => $this->canOpenHolders() ? 'open' : '',
+            'meeting' => ($id = array_key_first($this->meetingOptions())) ? "meeting:{$id}" : '',
+            'activity' => ($id = array_key_first($this->activityOptions())) ? "activity:{$id}" : '',
+            default => '',
+        };
+
+        $this->updatedTarget($this->target);
+    }
+
     public function holderUrl(): ?string
     {
         return $this->holderId ? UserResource::getUrl('view', ['record' => $this->holderId]) : null;
