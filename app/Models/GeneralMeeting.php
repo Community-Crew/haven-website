@@ -34,7 +34,9 @@ class GeneralMeeting extends Model
      */
     public const ADVANCE_VOTING_DAYS = 30;
 
-    public const DEFAULT_ELECTRONIC_CONDITIONS = 'Je stemt in de Haven-app met je eigen account; dat is hoe we weten dat jij het bent. Stemmen kan alleen als je bij de vergadering bent: in de zaal (gescand bij de deur) of online via de app. Online volg je de vergadering via de videolink in de app en kun je daar ook het woord vragen. Je stemt pas als de voorzitter de stemming over een punt opent; per punt stem je één keer, en ook voor wie jou gemachtigd heeft. Werkt de app niet, meld het dan direct bij het bestuur: dan stem je op papier.';
+    public const DEFAULT_REMOTE_CONDITIONS = 'Je kunt ook online meedoen: meld je vanaf een uur voor de start aan in de app. Je volgt de vergadering dan via de videolink in de app, kunt daar het woord vragen, en stemt in de app net als in de zaal.';
+
+    public const DEFAULT_ELECTRONIC_CONDITIONS = 'Je stemt in de Haven-app met je eigen account; dat is hoe we weten dat jij het bent. Stemmen kan alleen als je bij de vergadering bent: in de zaal, gescand bij de deur. Je stemt pas als de voorzitter de stemming over een punt opent; per punt stem je één keer, en ook voor wie jou gemachtigd heeft. Werkt de app niet, meld het dan direct bij het bestuur: dan stem je op papier.';
 
     public const MINUTES_DIRECTORY = 'general-meeting-minutes';
 
@@ -59,6 +61,7 @@ class GeneralMeeting extends Model
         'advance_voting_email',
         'electronic_voting_open',
         'electronic_voting_conditions',
+        'remote_attendance_open',
         'electronic_stream_url',
         'agenda_published_at',
         'minutes_path',
@@ -71,6 +74,7 @@ class GeneralMeeting extends Model
         'advance_voting_open' => 'boolean',
         'agenda_published_at' => 'datetime',
         'electronic_voting_open' => 'boolean',
+        'remote_attendance_open' => 'boolean',
     ];
 
     public function attendances(): HasMany
@@ -188,12 +192,14 @@ class GeneralMeeting extends Model
     }
 
     /**
-     * Members can join from elsewhere through the app from an hour before
+     * Members can join from elsewhere through the app - when the board opened
+     * that for the meeting, besides voting in the app - from an hour before
      * the start until the end of that day.
      */
     public function remoteAttendanceIsOpen(): bool
     {
         return $this->electronic_voting_open
+            && $this->remote_attendance_open
             && now()->between($this->starts_at->copy()->subHour(), $this->starts_at->copy()->endOfDay());
     }
 

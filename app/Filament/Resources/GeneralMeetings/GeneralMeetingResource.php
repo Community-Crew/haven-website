@@ -27,6 +27,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -93,7 +94,7 @@ class GeneralMeetingResource extends Resource
                 ->required(fn (Get $get) => (bool) $get('advance_voting_open')),
             Toggle::make('electronic_voting_open')
                 ->label(__('Voting in the app (art. 15.5)'))
-                ->helperText(__('Members vote in the app on the items you open for it, in the room or online. Only when it\'s in the invitation with its conditions, so it\'s locked once the agenda is published.'))
+                ->helperText(__('Members in the room vote in the app on the items you open for it. Only when it\'s in the invitation with its conditions, so it\'s locked once the agenda is published.'))
                 ->disabled(fn (?GeneralMeeting $record) => $record?->agenda_published_at !== null)
                 ->live(),
             Textarea::make('electronic_voting_conditions')
@@ -105,12 +106,28 @@ class GeneralMeetingResource extends Resource
                 ->required(fn (Get $get) => (bool) $get('electronic_voting_open'))
                 ->disabled(fn (?GeneralMeeting $record) => $record?->agenda_published_at !== null)
                 ->columnSpanFull(),
+            Toggle::make('remote_attendance_open')
+                ->label(__('Taking part online too (art. 15.5)'))
+                ->helperText(__('Members can follow the meeting on a video link, speak there and vote in the app from home - say when not everyone can be in one room. Also only when it\'s in the invitation, so locked once the agenda is published.'))
+                ->visible(fn (Get $get) => (bool) $get('electronic_voting_open'))
+                ->disabled(fn (?GeneralMeeting $record) => $record?->agenda_published_at !== null)
+                ->afterStateUpdated(function (bool $state, Get $get, Set $set) {
+                    $conditions = (string) $get('electronic_voting_conditions');
+
+                    if ($state && ! str_contains($conditions, GeneralMeeting::DEFAULT_REMOTE_CONDITIONS)) {
+                        $set('electronic_voting_conditions', trim($conditions."\n\n".GeneralMeeting::DEFAULT_REMOTE_CONDITIONS));
+                    } elseif (! $state) {
+                        $set('electronic_voting_conditions', trim(str_replace(GeneralMeeting::DEFAULT_REMOTE_CONDITIONS, '', $conditions)));
+                    }
+                })
+                ->live(),
             TextInput::make('electronic_stream_url')
                 ->label(__('Stream to follow and speak (art. 15.5 (iii), (iv))'))
                 ->url()
                 ->maxLength(255)
                 ->helperText(__('For members online: the link to the video call. Shown in the app once the meeting is about to start.'))
-                ->visible(fn (Get $get) => (bool) $get('electronic_voting_open')),
+                ->visible(fn (Get $get) => $get('electronic_voting_open') && $get('remote_attendance_open'))
+                ->required(fn (Get $get) => $get('electronic_voting_open') && $get('remote_attendance_open')),
             Select::make('appeals')
                 ->label(__('Appeals on the agenda'))
                 ->helperText(__('Art. 6.8: these suspended members may come in to defend themselves, without a vote.'))
@@ -157,8 +174,8 @@ class GeneralMeetingResource extends Resource
                     TextEntry::make('votes')
                         ->label(__('Votes now'))
                         ->state(fn (GeneralMeeting $record) => $record->tally()['votes'])
-                        ->helperText(fn (GeneralMeeting $record) => $record->tally()['proxy_votes'].' by proxy, '.$record->tally()['advance_votes'].' in advance by mail'
-                            .($record->tally()['advance_present'] ? ' ('.$record->tally()['advance_present'].' of them also here)' : '')),
+                        ->helperText(fn (GeneralMeeting $record) => __(':proxies by proxy, :mail in advance by mail', ['proxies' => $record->tally()['proxy_votes'], 'mail' => $record->tally()['advance_votes']])
+                            .($record->tally()['advance_present'] ? ' '.__('(:count of them also here)', ['count' => $record->tally()['advance_present']]) : '')),
                     TextEntry::make('attended')
                         ->label(__('Members attended at all'))
                         ->state(fn (GeneralMeeting $record) => $record->attendances()->where('capacity', AttendanceCapacity::MEMBER)->distinct()->count('user_id')),
@@ -173,7 +190,11 @@ class GeneralMeetingResource extends Resource
                             : __('Not opened')),
                     TextEntry::make('electronic_voting_open')
                         ->label(__('Voting in the app'))
-                        ->state(fn (GeneralMeeting $record) => $record->electronic_voting_open ? __('Open (art. 15.5)') : __('No')),
+                        ->state(fn (GeneralMeeting $record) => match (true) {
+                            ! $record->electronic_voting_open => __('No'),
+                            $record->remote_attendance_open => __('Open, in the room and online (art. 15.5)'),
+                            default => __('Open, in the room (art. 15.5)'),
+                        }),
                     TextEntry::make('agenda_published_at')
                         ->label(__('Agenda for members'))
                         ->state(fn (GeneralMeeting $record) => $record->agenda_published_at

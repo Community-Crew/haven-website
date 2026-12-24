@@ -94,7 +94,8 @@ class GeneralMeetingDemoSeeder extends Seeder
             'advance_voting_email' => 'alv@example.test',
             // Voting in the app (art. 15.5), with the conditions in the invitation.
             'electronic_voting_open' => true,
-            'electronic_voting_conditions' => GeneralMeeting::DEFAULT_ELECTRONIC_CONDITIONS,
+            'electronic_voting_conditions' => GeneralMeeting::DEFAULT_ELECTRONIC_CONDITIONS."\n\n".GeneralMeeting::DEFAULT_REMOTE_CONDITIONS,
+            'remote_attendance_open' => true,
             'electronic_stream_url' => 'https://meet.example.test/demo-alv',
         ]);
 

@@ -6,6 +6,7 @@ use App\Enums\BallotMethod;
 use App\Enums\BallotOutcome;
 use App\Enums\MembershipStatus;
 use App\Enums\VoteChoice;
+use App\Filament\Resources\GeneralMeetings\Pages\EditGeneralMeeting;
 use App\Filament\Resources\GeneralMeetings\Pages\ViewGeneralMeeting;
 use App\Filament\Resources\GeneralMeetings\RelationManagers\AdvanceVotesRelationManager;
 use App\Filament\Resources\GeneralMeetings\RelationManagers\AgendaItemsRelationManager;
@@ -397,7 +398,7 @@ it('keeps a secret vote in the app apart from who cast it', function () {
 });
 
 it('lets members take part online and vote, and moves them into the room at the door', function () {
-    $this->meeting->update(['electronic_voting_open' => true, 'starts_at' => now()->subMinutes(5), 'electronic_stream_url' => 'https://meet.example.com/alv']);
+    $this->meeting->update(['electronic_voting_open' => true, 'remote_attendance_open' => true, 'starts_at' => now()->subMinutes(5), 'electronic_stream_url' => 'https://meet.example.com/alv']);
     $member = voter(present: false);
 
     $this->actingAs($member)
@@ -426,6 +427,30 @@ it('refuses taking part online when the meeting did not open it', function () {
     $member = voter(present: false);
 
     $this->actingAs($member)->postJson("/api/v1/general-meetings/{$this->meeting->id}/remote")->assertStatus(422);
+
+    // Voting in the app, but in the room only.
+    $this->meeting->update(['electronic_voting_open' => true, 'electronic_stream_url' => 'https://meet.example.com/alv']);
+
+    $this->actingAs($member)
+        ->getJson("/api/v1/general-meetings/{$this->meeting->id}")
+        ->assertJsonPath('data.electronic_voting.online_allowed', false)
+        ->assertJsonPath('data.electronic_voting.join_online', false)
+        ->assertJsonPath('data.electronic_voting.stream_url', null);
+    $this->actingAs($member)->postJson("/api/v1/general-meetings/{$this->meeting->id}/remote")->assertStatus(422);
+});
+
+it('adds the online conditions when the board turns taking part online on', function () {
+    $this->actingAs(votingBoard());
+    $this->meeting->update(['electronic_voting_open' => true, 'electronic_voting_conditions' => GeneralMeeting::DEFAULT_ELECTRONIC_CONDITIONS]);
+
+    Livewire::test(EditGeneralMeeting::class, ['record' => $this->meeting->getRouteKey()])
+        ->set('data.remote_attendance_open', true)
+        ->assertSet('data.electronic_voting_conditions', GeneralMeeting::DEFAULT_ELECTRONIC_CONDITIONS."\n\n".GeneralMeeting::DEFAULT_REMOTE_CONDITIONS)
+        ->set('data.electronic_stream_url', 'https://meet.example.com/alv')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->meeting->fresh()->remote_attendance_open)->toBeTrue();
 });
 
 it('opens and closes a vote in the app from the agenda tab', function () {

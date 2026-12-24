@@ -30,8 +30,9 @@ class GeneralMeetingShowController extends Controller
      * votes before the meeting (statutes art. 15.6).
      *
      * `electronic_voting` is set when the board opened voting in the app
-     * (art. 15.5): its `conditions`, whether you can `join_online` now
-     * (POST .../remote), whether you're `attending` and if so `online`, and
+     * (art. 15.5): its `conditions`, whether members can take part
+     * `online_allowed` at all (only in the room otherwise), whether you can
+     * `join_online` now (POST .../remote), whether you're `attending` and if so `online`, and
      * the `stream_url` to follow the meeting from an hour before.
      * `open_ballots` are the votes open in the app right now, with the
      * `options` to choose from (`value` for, against, blank or
@@ -70,6 +71,7 @@ class GeneralMeetingShowController extends Controller
             'minutes_url' => $generalMeeting->minutesUrl(),
             'electronic_voting' => $generalMeeting->electronic_voting_open ? [
                 'conditions' => $generalMeeting->electronic_voting_conditions,
+                'online_allowed' => $generalMeeting->remote_attendance_open,
                 'join_online' => $generalMeeting->remoteAttendanceIsOpen(),
                 'attending' => $attendance !== null,
                 'online' => (bool) $attendance?->is_remote,
