@@ -18,6 +18,13 @@ return [
         'realms' => env('KEYCLOAK_REALM'),         // Specify your keycloak realm
         'admin_client_id' => env('KEYCLOAK_ADMIN_CLIENT_ID'),
         'admin_client_secret' => env('KEYCLOAK_ADMIN_CLIENT_SECRET'),
+        // Refuse admin logins without a second factor. Off until Keycloak
+        // sends the "amr" claim (see keycloak-theme/README.md), or nobody
+        // gets in.
+        'require_2fa' => (bool) env('KEYCLOAK_REQUIRE_2FA', false),
+        // "amr" values that count as a second factor: the references set on
+        // the OTP Form (and WebAuthn, if used) executions in Keycloak.
+        'second_factor_amr' => array_filter(array_map('trim', explode(',', env('KEYCLOAK_SECOND_FACTOR_AMR', 'otp')))),
     ],
 
     /*

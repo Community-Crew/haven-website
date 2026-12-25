@@ -1,0 +1,221 @@
+/*
+ * Haven on top of keycloak.v2 (PatternFly 5). Colours are the app's design
+ * tokens (HavenWebsite-Frontend/src/style.css); the card and button copy the
+ * app's bordered, hard-shadowed look. Mostly PatternFly variable overrides,
+ * so Keycloak pages this hasn't been checked against still pick it up.
+ */
+:root {
+    --haven-white: #f3e7d5;
+    --haven-yellow: #ffbf38;
+    --haven-red: #f05737;
+    --haven-blue: #091d4b;
+    --haven-black: #000000;
+    --haven-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+
+    --pf-v5-global--FontFamily--text: var(--haven-font);
+    --pf-v5-global--FontFamily--heading: var(--haven-font);
+    --pf-v5-global--primary-color--100: var(--haven-blue);
+    --pf-v5-global--primary-color--200: var(--haven-black);
+    --pf-v5-global--link--Color: var(--haven-blue);
+    --pf-v5-global--link--Color--hover: var(--haven-red);
+    --pf-v5-global--danger-color--100: #c8361a;
+}
+
+/* keycloak.v2 puts a photo behind everything. */
+.login-pf body,
+#keycloak-bg {
+    background: var(--haven-white);
+    color: var(--haven-black);
+}
+
+/* Header: logo above the realm's display name, in Haven blue. */
+#kc-header-wrapper {
+    color: var(--haven-blue) !important;
+    font-size: 1.5rem;
+    font-weight: 900;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+#kc-header-wrapper::before {
+    content: "";
+    display: block;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin: 0 auto 1rem;
+    background: url("../img/logo.svg") center / contain no-repeat;
+    border-radius: 1rem;
+    box-shadow: 4px 4px 0 0 var(--haven-black);
+}
+
+/* The card. */
+.pf-v5-c-login__main {
+    border: 2px solid var(--haven-blue);
+    border-radius: 1rem;
+    box-shadow: 4px 4px 0 0 var(--haven-blue);
+    overflow: hidden;
+}
+
+/* Keycloak 26.1+ draws a PatternFly-blue bar along the top of the card. */
+.pf-v5-c-login__main-header {
+    border-top: 0;
+}
+
+#kc-page-title {
+    color: var(--haven-blue);
+    font-weight: 900;
+    font-size: 1.75rem;
+}
+
+/* Inputs: rounded, Haven-blue outline instead of PatternFly's underline. */
+.pf-v5-c-form-control {
+    --pf-v5-c-form-control--before--BorderTopColor: var(--haven-blue);
+    --pf-v5-c-form-control--before--BorderRightColor: var(--haven-blue);
+    --pf-v5-c-form-control--before--BorderLeftColor: var(--haven-blue);
+    --pf-v5-c-form-control--before--BorderBottomColor: var(--haven-blue);
+    --pf-v5-c-form-control--before--BorderBottomWidth: var(--pf-v5-global--BorderWidth--sm);
+    --pf-v5-c-form-control--after--BorderBottomColor: transparent;
+    --pf-v5-c-form-control--hover--after--BorderBottomColor: transparent;
+    --pf-v5-c-form-control--focus--after--BorderBottomColor: transparent;
+    border-radius: .75rem;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+    border-radius: .75rem;
+}
+
+.pf-v5-c-form-control:focus-within {
+    outline: 2px solid var(--haven-yellow);
+    outline-offset: 1px;
+}
+
+.pf-v5-c-form-control.pf-m-error::before,
+.pf-v5-c-form-control:has([aria-invalid="true"])::before {
+    border-color: var(--pf-v5-global--danger-color--100);
+    border-width: 2px;
+}
+
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select,
+.pf-v5-c-form-control > textarea {
+    outline: none;
+}
+
+/* Password fields are an input group: the field plus a show/hide toggle.
+   The group carries the border, focus ring and error colour as one box;
+   the field inside it drops its own. */
+.pf-v5-c-input-group {
+    border: 1px solid var(--haven-blue);
+    border-radius: .75rem;
+    overflow: hidden;
+}
+
+.pf-v5-c-input-group:focus-within {
+    outline: 2px solid var(--haven-yellow);
+    outline-offset: 1px;
+}
+
+.pf-v5-c-input-group:has([aria-invalid="true"]) {
+    border: 2px solid var(--pf-v5-global--danger-color--100);
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control::before,
+.pf-v5-c-input-group .pf-v5-c-form-control::after {
+    border: 0;
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control:focus-within {
+    outline: none;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+    color: var(--haven-blue);
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
+    border: 0;
+}
+
+/* "Verder »" on the info page between an emailed link and the next step. */
+#kc-info-message a {
+    display: inline-block;
+    margin-top: var(--pf-v5-global--spacer--md);
+    padding: .75rem 1.5rem;
+    background: var(--haven-blue);
+    color: #fff;
+    border: 2px solid var(--haven-blue);
+    border-radius: .75rem;
+    box-shadow: 3px 3px 0 0 var(--haven-black);
+    font-size: .8rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    text-decoration: none;
+}
+
+#kc-info-message a:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+}
+
+/* Buttons: the app's primary (bg-haven-blue, uppercase, hard black shadow). */
+.pf-v5-c-button.pf-m-primary,
+.pf-v5-c-button.pf-m-secondary {
+    border-radius: .75rem;
+    border: 2px solid var(--haven-blue);
+    font-size: .8rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    padding-block: .75rem;
+    box-shadow: 3px 3px 0 0 var(--haven-black);
+    transition: transform .1s, box-shadow .1s;
+}
+
+.pf-v5-c-button.pf-m-primary {
+    --pf-v5-c-button--m-primary--BackgroundColor: var(--haven-blue);
+    --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--haven-blue);
+    --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--haven-blue);
+    --pf-v5-c-button--m-primary--active--BackgroundColor: var(--haven-blue);
+    --pf-v5-c-button--m-primary--Color: #fff;
+}
+
+.pf-v5-c-button.pf-m-secondary {
+    --pf-v5-c-button--m-secondary--BackgroundColor: #fff;
+    --pf-v5-c-button--m-secondary--Color: var(--haven-blue);
+    --pf-v5-c-button--m-secondary--hover--Color: var(--haven-blue);
+    --pf-v5-c-button--m-secondary--focus--Color: var(--haven-blue);
+    --pf-v5-c-button--m-secondary--active--Color: var(--haven-blue);
+}
+
+.pf-v5-c-button.pf-m-primary::after,
+.pf-v5-c-button.pf-m-secondary::after {
+    border: 0;
+}
+
+.pf-v5-c-button.pf-m-primary:active,
+.pf-v5-c-button.pf-m-secondary:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+}
+
+.pf-v5-c-button.pf-m-primary:focus-visible,
+.pf-v5-c-button.pf-m-secondary:focus-visible {
+    outline: 2px solid var(--haven-yellow);
+    outline-offset: 2px;
+}
+
+/* Alerts (wrong password, "check your email", ...) in Haven's rounded style. */
+.pf-v5-c-alert {
+    border-radius: .75rem;
+    border: 1px solid currentColor;
+}
+
+/* PatternFly lets the card run edge to edge on phones, which hides the
+   border and shadow. */
+@media (max-width: 767px) {
+    .pf-v5-c-login__container {
+        padding-inline: 16px;
+    }
+}
