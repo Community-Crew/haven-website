@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Agenda;
 use App\Models\Media;
 use App\Models\Organisation;
+use App\Models\PublicMenu;
 use App\Models\PublicPage;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -82,6 +83,24 @@ class PublicPageDemoSeeder extends Seeder
             'is_published' => false,
             'sort_order' => 2,
             'blocks' => [['type' => 'rich_text', 'data' => ['content' => '<p>Nog niet zichtbaar.</p>']]],
+        ]);
+
+        PublicPage::query()->where('slug', 'over-haven')->sole()->update(['is_home' => true]);
+
+        $page = fn (string $slug): int => PublicPage::query()->where('slug', $slug)->sole()->id;
+
+        PublicMenu::current()->update([
+            'header' => [
+                ['page_id' => $page('over-haven')],
+                ['label' => 'Meedoen', 'label_en' => 'Join in', 'children' => [
+                    ['page_id' => $page('lid-worden')],
+                    ['page_id' => $page('concept')],
+                    ['label' => 'Mail ons', 'label_en' => 'Email us', 'url' => 'mailto:hello@example.com'],
+                ]],
+            ],
+            'footer' => [
+                ['label' => 'Privacybeleid', 'label_en' => 'Privacy policy', 'url' => '/privacy-policy'],
+            ],
         ]);
     }
 

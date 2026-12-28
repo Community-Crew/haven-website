@@ -25,6 +25,9 @@ class PublicPagesTable
                 IconColumn::make('is_published')
                     ->label('Published')
                     ->boolean(),
+                IconColumn::make('is_home')
+                    ->label('Home page')
+                    ->icon(fn (bool $state): ?string => $state ? 'heroicon-o-home' : null),
                 TextColumn::make('updated_at')
                     ->dateTime()
                     ->sortable(),

@@ -35,6 +35,7 @@ class PublicPage extends Model
         'summary_en',
         'blocks',
         'is_published',
+        'is_home',
         'sort_order',
     ];
 
@@ -45,11 +46,18 @@ class PublicPage extends Model
     protected $casts = [
         'blocks' => 'array',
         'is_published' => 'boolean',
+        'is_home' => 'boolean',
         'sort_order' => 'integer',
     ];
 
     protected static function booted(): void
     {
+        static::saved(function (PublicPage $page) {
+            if ($page->is_home) {
+                static::query()->whereKeyNot($page->id)->where('is_home', true)->update(['is_home' => false]);
+            }
+        });
+
         static::saved(function (PublicPage $page) {
             if (! $page->wasRecentlyCreated && ! $page->wasChanged('slug')) {
                 return;
@@ -70,6 +78,14 @@ class PublicPage extends Model
     public function redirects(): HasMany
     {
         return $this->hasMany(PublicPageRedirect::class);
+    }
+
+    /**
+     * Its address on the website.
+     */
+    public function path(): string
+    {
+        return $this->is_home ? '/' : "/{$this->slug}";
     }
 
     public function scopePublished(Builder $query): Builder

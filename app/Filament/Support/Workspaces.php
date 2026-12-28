@@ -7,6 +7,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\DefaultRoomRules;
 use App\Filament\Pages\ImportVestideMutaties;
 use App\Filament\Pages\PrivacyPolicy;
+use App\Filament\Pages\PublicMenus;
 use App\Filament\Pages\ReservationHeatmap;
 use App\Filament\Resources\ActivityLogs\ActivityLogResource;
 use App\Filament\Resources\AgendaExports\AgendaExportResource;
@@ -104,6 +105,7 @@ final class Workspaces
 
             self::workspace('content', 'Content', 'heroicon-o-newspaper', [
                 self::tab('Public pages', fn () => PublicPageResource::getUrl('index'), fn () => PublicPageResource::canViewAny(), ['resources.public-pages.*']),
+                self::tab('Website menus', fn () => PublicMenus::getUrl(), fn () => PublicMenus::canAccess(), ['pages.public-menus']),
                 self::tab('FAQ', fn () => FaqCategoryResource::getUrl('index'), fn () => FaqCategoryResource::canViewAny(), ['resources.faq-categories.*']),
                 self::tab('Media', fn () => MediaResource::getUrl('index'), fn () => MediaResource::canViewAny(), ['resources.media.*']),
                 self::tab('Sent emails', fn () => SentEmailResource::getUrl('index'), fn () => SentEmailResource::canViewAny(), ['resources.sent-emails.*']),

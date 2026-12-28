@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\PrivacyPolicy\PrivacyPolicyAcceptController;
 use App\Http\Controllers\Api\PrivacyPolicy\PrivacyPolicyShowController;
 use App\Http\Controllers\Api\PublicPage\PublicPageIndexController;
 use App\Http\Controllers\Api\PublicPage\PublicPageShowController;
+use App\Http\Controllers\Api\PublicSite\PublicSiteShowController;
 use App\Http\Controllers\Api\Reservation\MissedPhotosAcknowledgeController;
 use App\Http\Controllers\Api\Reservation\MissedPhotosIndexController;
 use App\Http\Controllers\Api\Reservation\ReservationCancelController;
@@ -96,6 +97,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/faq', FaqIndexController::class)->name('faq.index');
 
     // Pages of the public website
+    Route::get('/site', PublicSiteShowController::class)->name('site.show');
     Route::get('/pages', PublicPageIndexController::class)->name('pages.index');
     Route::get('/pages/{slug}', PublicPageShowController::class)->name('pages.show');
 
