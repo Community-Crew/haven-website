@@ -21,6 +21,7 @@ use App\Filament\Resources\FaqCategories\FaqCategoryResource;
 use App\Filament\Resources\GeneralMeetings\GeneralMeetingResource;
 use App\Filament\Resources\Media\MediaResource;
 use App\Filament\Resources\MemberTypes\MemberTypeResource;
+use App\Filament\Resources\PublicPages\PublicPageResource;
 use App\Filament\Resources\QrCodes\QrCodeResource;
 use App\Filament\Resources\QuestionTemplates\QuestionTemplateResource;
 use App\Filament\Resources\ReservationChecks\ReservationCheckResource;
@@ -102,6 +103,7 @@ final class Workspaces
             ]),
 
             self::workspace('content', 'Content', 'heroicon-o-newspaper', [
+                self::tab('Public pages', fn () => PublicPageResource::getUrl('index'), fn () => PublicPageResource::canViewAny(), ['resources.public-pages.*']),
                 self::tab('FAQ', fn () => FaqCategoryResource::getUrl('index'), fn () => FaqCategoryResource::canViewAny(), ['resources.faq-categories.*']),
                 self::tab('Media', fn () => MediaResource::getUrl('index'), fn () => MediaResource::canViewAny(), ['resources.media.*']),
                 self::tab('Sent emails', fn () => SentEmailResource::getUrl('index'), fn () => SentEmailResource::canViewAny(), ['resources.sent-emails.*']),
