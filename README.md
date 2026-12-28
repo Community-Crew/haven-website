@@ -9,7 +9,7 @@ You need Docker, PHP 8.4 with Composer, and Node for the frontend.
 
 1. Add the local host names to `/etc/hosts`:
 
-       127.0.0.1 havencommunity.test admin.havencommunity.nl.test minio.havencommunity.test
+       127.0.0.1 havencommunity.test admin.havencommunity.nl.test
 
 2. Run `composer install`, copy `.env.example` to `.env` and set:
 
@@ -27,10 +27,11 @@ You need Docker, PHP 8.4 with Composer, and Node for the frontend.
        DB_USERNAME=haven
        DB_PASSWORD=secret
 
+       FILESYSTEM_DISK=local
        HETZNER_S3_ACCESS_KEY_ID=haven-dev
        HETZNER_S3_SECRET_ACCESS_KEY=haven-dev-secret
        HETZNER_S3_BUCKET=haven-dev
-       HETZNER_S3_ENDPOINT=http://minio.havencommunity.test:9000
+       HETZNER_S3_ENDPOINT=http://localhost:9000
 
    With rootless Docker, also set `SUPERVISOR_PHP_USER=root` and
    `APP_USER=root`: root in the container is your own user outside it.
