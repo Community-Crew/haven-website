@@ -29,6 +29,8 @@ use App\Http\Controllers\Api\PrivacyPolicy\PrivacyPolicyShowController;
 use App\Http\Controllers\Api\PublicPage\PublicPageIndexController;
 use App\Http\Controllers\Api\PublicPage\PublicPagePreviewController;
 use App\Http\Controllers\Api\PublicPage\PublicPageShowController;
+use App\Http\Controllers\Api\PublicSite\PublicSharePreviewController;
+use App\Http\Controllers\Api\PublicSite\PublicSitemapController;
 use App\Http\Controllers\Api\PublicSite\PublicSiteShowController;
 use App\Http\Controllers\Api\Reservation\MissedPhotosAcknowledgeController;
 use App\Http\Controllers\Api\Reservation\MissedPhotosIndexController;
@@ -99,6 +101,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     // Pages of the public website
     Route::get('/site', PublicSiteShowController::class)->name('site.show');
+    Route::get('/sitemap.xml', PublicSitemapController::class)->name('sitemap');
+    Route::get('/share/{slug?}', PublicSharePreviewController::class)->name('share-preview');
     Route::get('/pages', PublicPageIndexController::class)->name('pages.index');
     Route::get('/page-previews/{publicPage}', PublicPagePreviewController::class)->name('pages.preview')
         ->middleware('signed:relative');

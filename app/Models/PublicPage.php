@@ -33,7 +33,7 @@ class PublicPage extends Model
      * What visitors read: kept in every version, unlike the address and the
      * publishing settings.
      */
-    public const CONTENT_FIELDS = ['title', 'title_en', 'summary', 'summary_en', 'blocks'];
+    public const CONTENT_FIELDS = ['title', 'title_en', 'summary', 'summary_en', 'seo_title', 'seo_title_en', 'share_image', 'blocks'];
 
     public const KEEP_VERSIONS = 20;
 
@@ -43,6 +43,9 @@ class PublicPage extends Model
         'title_en',
         'summary',
         'summary_en',
+        'seo_title',
+        'seo_title_en',
+        'share_image',
         'blocks',
         'draft',
         'is_published',
@@ -152,6 +155,25 @@ class PublicPage extends Model
         return $this->is_home ? '/' : "/{$this->slug}";
     }
 
+    public function url(): string
+    {
+        return rtrim(config('services.frontend_url'), '/').$this->path();
+    }
+
+    /**
+     * Shown with a shared link: the chosen image, or that of the first
+     * banner.
+     */
+    public function shareImageUrl(): ?string
+    {
+        $path = $this->share_image
+            ?: collect($this->blocks)->first(fn (array $block): bool => $block['type'] === 'hero' && filled($block['data']['image'] ?? null))['data']['image'] ?? null;
+
+        $media = $path ? Media::query()->reusable()->where('path', $path)->first() : null;
+
+        return $media ? route('api.v1.media.show', ['media' => $media->uuid]) : null;
+    }
+
     public function scopePublished(Builder $query): Builder
     {
         return $query
@@ -178,8 +200,13 @@ class PublicPage extends Model
     {
         $this->syncMediaCollection(self::MEDIA_ATTACHMENTS_COLLECTION, PublicPageBlocks::mediaIds([
             $this->blocks,
+            ['image' => $this->share_image],
             $this->draft['blocks'] ?? [],
-            ...$this->versions()->pluck('content')->pluck('blocks'),
+            ['image' => $this->draft['share_image'] ?? null],
+            ...$this->versions()->pluck('content')->flatMap(fn (array $content): array => [
+                $content['blocks'] ?? [],
+                ['image' => $content['share_image'] ?? null],
+            ]),
         ]));
     }
 

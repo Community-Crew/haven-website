@@ -38,7 +38,7 @@ class PublicPageForm
                     ->columnSpanFull()
                     ->components([
                         ...self::text('title', 'Title', required: true),
-                        ...self::textarea('summary', 'Summary', help: 'One or two sentences, shown under the title.'),
+                        ...self::textarea('summary', 'Summary', help: 'One or two sentences, shown under the title and in search results.'),
                         TextInput::make('slug')
                             ->label('Address')
                             ->prefix('/')
@@ -64,6 +64,18 @@ class PublicPageForm
                             ->label('Home page')
                             ->helperText('Shown at the start of the website, instead of the page chosen before.')
                             ->default(false),
+                    ]),
+
+                Section::make('Search and sharing')
+                    ->description('How the page looks in search results, and when someone shares its link. All optional.')
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->collapsible()
+                    ->collapsed()
+                    ->components([
+                        ...self::text('seo_title', 'Title in search results', help: 'Leave empty to use the page\'s title.'),
+                        self::image('share_image', 'Photo with a shared link')
+                            ->helperText('Leave empty to use the photo of the first banner.'),
                     ]),
 
                 Section::make('Content')

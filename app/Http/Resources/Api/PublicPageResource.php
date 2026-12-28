@@ -21,6 +21,11 @@ class PublicPageResource extends JsonResource
             'summary' => $this->summary,
             'summary_en' => $this->summary_en,
             /**
+             * For the browser tab. Null: use the title.
+             */
+            'seo_title' => $this->seo_title,
+            'seo_title_en' => $this->seo_title_en,
+            /**
              * In display order. Every block has a `type`, plus that type's
              * own fields; skip types you don't know. See PublicPageBlocks.
              *
