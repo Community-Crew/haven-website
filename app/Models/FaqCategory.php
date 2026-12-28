@@ -25,6 +25,7 @@ class FaqCategory extends Model
         'title_en',
         'icon',
         'flowchart',
+        'is_public',
         'sort_order',
     ];
 
@@ -37,6 +38,7 @@ class FaqCategory extends Model
     protected $casts = [
         'sort_order' => 'integer',
         'flowchart' => 'array',
+        'is_public' => 'boolean',
     ];
 
     public function questions(): HasMany

@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Calendar\CalendarFeedController;
 use App\Http\Controllers\Api\Calendar\UserCalendarFeedController;
 use App\Http\Controllers\Api\Discord\DiscordCallbackController;
 use App\Http\Controllers\Api\Faq\FaqIndexController;
+use App\Http\Controllers\Api\Faq\UserFaqController;
 use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingIndexController;
 use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingRemoteAttendanceController;
 use App\Http\Controllers\Api\GeneralMeeting\GeneralMeetingScanController;
@@ -26,6 +27,12 @@ use App\Http\Controllers\Api\MemberCard\MemberCardResetController;
 use App\Http\Controllers\Api\MemberCard\MemberCardShowController;
 use App\Http\Controllers\Api\PrivacyPolicy\PrivacyPolicyAcceptController;
 use App\Http\Controllers\Api\PrivacyPolicy\PrivacyPolicyShowController;
+use App\Http\Controllers\Api\PublicPage\PublicPageIndexController;
+use App\Http\Controllers\Api\PublicPage\PublicPagePreviewController;
+use App\Http\Controllers\Api\PublicPage\PublicPageShowController;
+use App\Http\Controllers\Api\PublicSite\PublicSharePreviewController;
+use App\Http\Controllers\Api\PublicSite\PublicSitemapController;
+use App\Http\Controllers\Api\PublicSite\PublicSiteShowController;
 use App\Http\Controllers\Api\Reservation\MissedPhotosAcknowledgeController;
 use App\Http\Controllers\Api\Reservation\MissedPhotosIndexController;
 use App\Http\Controllers\Api\Reservation\ReservationCancelController;
@@ -93,6 +100,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // FAQ
     Route::get('/faq', FaqIndexController::class)->name('faq.index');
 
+    // Pages of the public website
+    Route::get('/site', PublicSiteShowController::class)->name('site.show');
+    Route::get('/sitemap.xml', PublicSitemapController::class)->name('sitemap');
+    Route::get('/share/{slug?}', PublicSharePreviewController::class)->name('share-preview');
+    Route::get('/pages', PublicPageIndexController::class)->name('pages.index');
+    Route::get('/page-previews/{publicPage}', PublicPagePreviewController::class)->name('pages.preview')
+        ->middleware('signed:relative');
+    Route::get('/pages/{slug}', PublicPageShowController::class)->name('pages.show');
+
     // Privacy Policy
     Route::get('/privacy-policy', PrivacyPolicyShowController::class)->name('privacy-policy.show');
 
@@ -115,6 +131,11 @@ Route::prefix('v1')->name('api.v1.')->middleware([ValidateKeycloakToken::class, 
     // be switched on those screens too.
     Route::get('/user/settings', UserSettingsShowController::class)->name('user.settings.show');
     Route::patch('/user/settings', UserSettingsUpdateController::class)->name('user.settings.update');
+
+    // Not behind the gates below either: it only leaves out what someone
+    // may not see.
+    Route::get('/user/faq', UserFaqController::class)->name('user.faq.index')
+        ->middleware('throttle:reservation-reads');
 
     Route::post('/user/activate', ActivateAccountController::class)->name('user.activate');
 

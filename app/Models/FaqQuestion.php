@@ -17,11 +17,13 @@ class FaqQuestion extends Model
         'answer',
         'answer_en',
         'is_published',
+        'is_public',
         'sort_order',
     ];
 
     protected $casts = [
         'is_published' => 'boolean',
+        'is_public' => 'boolean',
         'sort_order' => 'integer',
     ];
 

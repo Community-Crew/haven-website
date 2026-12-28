@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Resources\FaqCategories\Pages\EditFaqCategory;
+use App\Http\Middleware\ValidateKeycloakToken;
 use App\Models\FaqCategory;
 use App\Models\FaqQuestion;
 use App\Models\User;
@@ -159,4 +160,38 @@ it('keeps admins without the permission out', function () {
 
     Livewire::test(EditFaqCategory::class, ['record' => faqCategory()->getRouteKey()])
         ->assertForbidden();
+});
+
+it('gives visitors only the public part, and residents all of it', function () {
+    $mixed = faqCategory(['title' => 'Gemengd', 'sort_order' => 1]);
+    faqQuestion($mixed, ['question' => 'Openbaar?', 'sort_order' => 1]);
+    faqQuestion($mixed, ['question' => 'Privé?', 'is_public' => false, 'sort_order' => 2]);
+    faqQuestion($mixed, ['question' => 'Concept?', 'is_published' => false]);
+    // A private category hides everything in it, whatever its questions say.
+    $private = faqCategory(['title' => 'Bewoners', 'is_public' => false, 'sort_order' => 2, 'flowchart' => [['title' => 'Stap', 'branches' => []]]]);
+    faqQuestion($private, ['question' => 'Binnen?']);
+    // Nothing left to show visitors.
+    faqQuestion(faqCategory(['title' => 'Leeg', 'sort_order' => 3]), ['is_public' => false]);
+
+    $questions = fn (string $url) => collect($this->getJson($url)->assertOk()->json('data'))
+        ->mapWithKeys(fn (array $category) => [$category['title'] => array_column($category['questions'], 'question')])
+        ->all();
+    $public = ['Gemengd' => ['Openbaar?']];
+
+    expect($questions('/api/v1/faq'))->toBe($public);
+    $this->getJson('/api/v1/user/faq')->assertUnauthorized();
+
+    $this->withoutMiddleware([ValidateKeycloakToken::class]);
+    $resident = User::factory()->create(['email' => 'faq-bewoner@example.com', 'keycloak_id' => 'kc-faq-bewoner', 'activated_at' => now()]);
+    $visitor = User::factory()->create(['email' => 'faq-nieuw@example.com', 'keycloak_id' => 'kc-faq-nieuw', 'activated_at' => null]);
+
+    $this->actingAs($resident);
+    expect($questions('/api/v1/user/faq'))->toBe([
+        'Gemengd' => ['Openbaar?', 'Privé?'],
+        'Bewoners' => ['Binnen?'],
+        'Leeg' => ['Vraag?'],
+    ])->and($questions('/api/v1/faq'))->toBe($public);
+
+    $this->actingAs($visitor);
+    expect($questions('/api/v1/user/faq'))->toBe($public);
 });
