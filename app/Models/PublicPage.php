@@ -27,7 +27,7 @@ class PublicPage extends Model
      * First path segments the frontend, the API or the web server uses
      * itself. A page there could never be opened.
      */
-    public const RESERVED_SLUGS = ['api', 'assets', 'dashboard', 'page-preview', 'pages', 'privacy-policy', 'silent-check-sso', 'sitemap', 'up'];
+    public const RESERVED_SLUGS = ['api', 'assets', 'dashboard', 'faq', 'page-preview', 'pages', 'privacy-policy', 'silent-check-sso', 'sitemap', 'up'];
 
     /**
      * What visitors read: kept in every version, unlike the address and the

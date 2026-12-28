@@ -87,7 +87,7 @@ class PublicMenus extends Page
                     ->live(),
                 TextInput::make('url')
                     ->label('Or another address')
-                    ->helperText('E.g. /dashboard or a full web address.'.($submenus ? ' Leave both empty for an item that only opens its submenu.' : ''))
+                    ->helperText('E.g. /faq, /dashboard or a full web address.'.($submenus ? ' Leave both empty for an item that only opens its submenu.' : ''))
                     ->regex(PublicPageBlocks::LINK_PATTERN)
                     ->validationMessages(['regex' => 'Use a path like /dashboard or a full web address.'])
                     ->maxLength(255)

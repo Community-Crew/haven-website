@@ -20,6 +20,11 @@ class PublicSharePreviewController extends Controller
     #[Group('Public pages')]
     public function __invoke(?string $slug = null): Response
     {
+        // The website's own page, not one of the admins'.
+        if ($slug === 'faq') {
+            return response()->view('public.share-preview', ['page' => null, 'title' => 'Veelgestelde vragen', 'path' => '/faq']);
+        }
+
         $page = $slug === null
             ? PublicPage::query()->published()->where('is_home', true)->first()
             : PublicPage::findPublished($slug);

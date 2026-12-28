@@ -27,7 +27,7 @@ it('lists the published pages in the sitemap', function () {
 
     $urls = simplexml_load_string($response->getContent())->url;
     expect(collect(iterator_to_array($urls, false))->map(fn ($url) => (string) $url->loc)->all())
-        ->toBe(['https://haven.test/', 'https://haven.test/over-ons']);
+        ->toBe(['https://haven.test/', 'https://haven.test/over-ons', 'https://haven.test/faq']);
 });
 
 it('describes a page for link previews', function () {
@@ -58,6 +58,7 @@ it('has no preview for a hidden page, but always one for the home page', functio
 
     $this->get('/api/v1/share/over-ons')->assertNotFound();
     $this->get('/api/v1/share')->assertOk()->assertSee('Haven Community');
+    $this->get('/api/v1/share/faq')->assertOk()->assertSee('content="https://haven.test/faq"', false);
 });
 
 it('keeps the photo for shared links', function () {

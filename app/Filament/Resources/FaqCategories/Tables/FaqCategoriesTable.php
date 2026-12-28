@@ -25,6 +25,13 @@ class FaqCategoriesTable
                     ->label('Flowchart')
                     ->state(fn (FaqCategory $record) => filled($record->flowchart))
                     ->boolean(),
+                IconColumn::make('is_public')
+                    ->label('Public')
+                    ->boolean(),
+                TextColumn::make('public_questions_count')
+                    ->label('Public questions')
+                    ->state(fn (FaqCategory $record): int => $record->is_public ? $record->public_questions_count : 0)
+                    ->counts(['questions as public_questions_count' => fn ($query) => $query->where('is_public', true)->where('is_published', true)]),
                 TextColumn::make('questions_count')
                     ->label('Questions')
                     ->counts('questions'),

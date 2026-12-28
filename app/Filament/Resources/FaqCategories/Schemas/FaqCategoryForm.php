@@ -45,6 +45,10 @@ class FaqCategoryForm
                         TextInput::make('icon')
                             ->helperText('A single emoji, e.g. 📷')
                             ->maxLength(16),
+                        Toggle::make('is_public')
+                            ->label('Show on the public website')
+                            ->helperText('Off: the whole category, flowchart included, is only for residents who are logged in.')
+                            ->default(true),
                     ]),
 
                 Section::make('Flowchart')
@@ -67,7 +71,7 @@ class FaqCategoryForm
                             ->reorderableWithDragAndDrop()
                             ->collapsible()
                             ->collapsed()
-                            ->itemLabel(fn (array $state): ?string => $state['question'] ?? null)
+                            ->itemLabel(fn (array $state): ?string => filled($state['question'] ?? null) ? (($state['is_public'] ?? false) ? '' : '🔒 ').$state['question'] : null)
                             ->addActionLabel('Add question')
                             ->columns(2)
                             ->components([
@@ -86,8 +90,12 @@ class FaqCategoryForm
                                     ->helperText('Leave both English fields empty to show the Dutch text in English too.'),
                                 Toggle::make('is_published')
                                     ->label('Published')
-                                    ->helperText('Unpublished questions are hidden from the app.')
+                                    ->helperText('Unpublished questions are hidden from everyone.')
                                     ->default(true),
+                                Toggle::make('is_public')
+                                    ->label('Public')
+                                    ->helperText('Off: only for residents who are logged in. On: also on the public website, if the category is.')
+                                    ->default(false),
                             ]),
                     ]),
             ]);

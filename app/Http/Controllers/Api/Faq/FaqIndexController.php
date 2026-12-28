@@ -8,7 +8,10 @@ use App\Models\FaqCategory;
 use App\Models\FaqQuestion;
 use Dedoc\Scramble\Attributes\Group;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class FaqIndexController extends Controller
 {
@@ -18,7 +21,7 @@ class FaqIndexController extends Controller
      * Every FAQ category with its published questions, in display order.
      * Dutch text plus an optional English translation (`*_en`, null when
      * not translated - fall back to the Dutch). Answers are HTML. Public,
-     * like the privacy policy. A category with no published questions and
+     * so without what is only for residents - see GET /user/faq. A category with no published questions and
      * no flowchart is left out, since it would render empty.
      *
      * `flowchart` is null or a list of steps
@@ -27,10 +30,16 @@ class FaqIndexController extends Controller
      * `[{label, label_en, steps}]` with steps of the same shape.
      */
     #[Group('FAQ')]
-    public function __invoke(): JsonResponse
+    public function __invoke(Request $request): JsonResponse
+    {
+        return $this->faq(publicOnly: true);
+    }
+
+    protected function faq(bool $publicOnly): JsonResponse
     {
         $categories = FaqCategory::query()
-            ->with('publishedQuestions')
+            ->when($publicOnly, fn (Builder $query) => $query->where('is_public', true))
+            ->with(['publishedQuestions' => fn (HasMany $query) => $query->when($publicOnly, fn ($query) => $query->where('is_public', true))])
             ->orderBy('sort_order')
             ->get()
             ->filter(fn (FaqCategory $category) => filled($category->flowchart) || $category->publishedQuestions->isNotEmpty())

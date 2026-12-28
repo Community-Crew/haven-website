@@ -1,6 +1,6 @@
 @php
-    $title = $page ? ($page->seo_title ?: $page->title) : 'Haven Community';
-    $url = $page?->url() ?? rtrim(config('services.frontend_url'), '/').'/';
+    $title = $page ? ($page->seo_title ?: $page->title) : ($title ?? 'Haven Community');
+    $url = $page?->url() ?? rtrim(config('services.frontend_url'), '/').($path ?? '/');
     $image = $page?->shareImageUrl();
 @endphp
 <!DOCTYPE html>

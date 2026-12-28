@@ -63,7 +63,7 @@ class PublicPageDemoSeeder extends Seeder
                 ['type' => 'rooms', 'data' => ['title' => 'Onze ruimtes', 'title_en' => 'Our rooms']],
                 ['type' => 'agenda', 'data' => ['title' => 'Binnenkort', 'title_en' => 'Coming up', 'agenda_id' => $agenda->id, 'limit' => 3]],
                 ['type' => 'board', 'data' => ['title' => 'Het bestuur', 'title_en' => 'The board', 'show' => 'all']],
-                ['type' => 'faq', 'data' => ['title' => 'Veelgestelde vragen', 'title_en' => 'Frequently asked questions']],
+                ['type' => 'faq', 'data' => ['title' => 'Veelgestelde vragen', 'title_en' => 'Frequently asked questions', 'limit' => 5]],
                 ['type' => 'buttons', 'data' => ['items' => [
                     ['label' => 'Lid worden', 'label_en' => 'Become a member', 'url' => '/lid-worden', 'style' => 'primary'],
                     ['label' => 'Mail ons', 'label_en' => 'Email us', 'url' => 'mailto:hello@example.com', 'style' => 'secondary'],
@@ -92,6 +92,7 @@ class PublicPageDemoSeeder extends Seeder
         PublicMenu::current()->update([
             'header' => [
                 ['page_id' => $page('over-haven')],
+                ['label' => 'Vragen', 'label_en' => 'FAQ', 'url' => '/faq'],
                 ['label' => 'Meedoen', 'label_en' => 'Join in', 'children' => [
                     ['page_id' => $page('lid-worden')],
                     ['page_id' => $page('concept')],

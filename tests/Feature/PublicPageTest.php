@@ -215,7 +215,7 @@ it('saves a page with every kind of block unchanged through the editor', functio
         ['type' => 'rooms', 'data' => ['title' => 'Ruimtes']],
         ['type' => 'agenda', 'data' => ['limit' => 3]],
         ['type' => 'board', 'data' => ['show' => 'board']],
-        ['type' => 'faq', 'data' => ['category_id' => FaqCategory::value('id')]],
+        ['type' => 'faq', 'data' => ['category_id' => FaqCategory::value('id'), 'limit' => 3]],
     ]]);
     $before = $this->getJson('/api/v1/pages/over-ons')->json('data.blocks');
 

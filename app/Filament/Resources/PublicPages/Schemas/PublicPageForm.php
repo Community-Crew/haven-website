@@ -219,7 +219,15 @@ class PublicPageForm
                 Select::make('category_id')
                     ->label('Category')
                     ->placeholder('All categories')
-                    ->options(fn (): array => FaqCategory::query()->orderBy('sort_order')->pluck('title', 'id')->all()),
+                    ->helperText('Only public questions are shown. A link below them leads to the whole FAQ, at /faq.')
+                    ->options(fn (): array => FaqCategory::query()->where('is_public', true)->orderBy('sort_order')->pluck('title', 'id')->all()),
+                TextInput::make('limit')
+                    ->label('How many questions')
+                    ->integer()
+                    ->minValue(1)
+                    ->maxValue(20)
+                    ->default(5)
+                    ->required(),
             ]),
         ];
     }

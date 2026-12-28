@@ -135,6 +135,7 @@ final class PublicPageBlocks
                 ...self::text($data, 'title'),
                 /** Null: every category. */
                 'category_id' => self::id($data['category_id'] ?? null),
+                'limit' => max(1, min(20, (int) ($data['limit'] ?? 5))),
             ],
             default => null,
         };
