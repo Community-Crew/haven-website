@@ -10,6 +10,7 @@ use App\Models\PublicPage;
 use App\Support\PublicPageBlocks;
 use Filament\Forms\Components\Builder;
 use Filament\Forms\Components\Builder\Block;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -55,6 +56,10 @@ class PublicPageForm
                             ->label('Published')
                             ->helperText('Unpublished pages are hidden from the website.')
                             ->default(false),
+                        DateTimePicker::make('publish_at')
+                            ->label('Publish from')
+                            ->helperText('Optional. A published page stays hidden until this moment.')
+                            ->seconds(false),
                         Toggle::make('is_home')
                             ->label('Home page')
                             ->helperText('Shown at the start of the website, instead of the page chosen before.')

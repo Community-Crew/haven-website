@@ -8,6 +8,8 @@ use App\Traits\HasMediaAttachments;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\URL;
 use Spatie\Sluggable\HasSlug;
 use Spatie\Sluggable\SlugOptions;
 
@@ -27,6 +29,14 @@ class PublicPage extends Model
      */
     public const RESERVED_SLUGS = ['api', 'assets', 'dashboard', 'page-preview', 'pages', 'privacy-policy', 'silent-check-sso', 'sitemap', 'up'];
 
+    /**
+     * What visitors read: kept in every version, unlike the address and the
+     * publishing settings.
+     */
+    public const CONTENT_FIELDS = ['title', 'title_en', 'summary', 'summary_en', 'blocks'];
+
+    public const KEEP_VERSIONS = 20;
+
     protected $fillable = [
         'slug',
         'title',
@@ -34,7 +44,9 @@ class PublicPage extends Model
         'summary',
         'summary_en',
         'blocks',
+        'draft',
         'is_published',
+        'publish_at',
         'is_home',
         'sort_order',
     ];
@@ -45,13 +57,23 @@ class PublicPage extends Model
 
     protected $casts = [
         'blocks' => 'array',
+        'draft' => 'array',
         'is_published' => 'boolean',
+        'publish_at' => 'datetime',
         'is_home' => 'boolean',
         'sort_order' => 'integer',
     ];
 
     protected static function booted(): void
     {
+        static::created(fn (PublicPage $page) => $page->recordVersion());
+
+        static::updated(function (PublicPage $page) {
+            if ($page->wasChanged(self::CONTENT_FIELDS)) {
+                $page->recordVersion();
+            }
+        });
+
         static::saved(function (PublicPage $page) {
             if ($page->is_home) {
                 static::query()->whereKeyNot($page->id)->where('is_home', true)->update(['is_home' => false]);
@@ -75,6 +97,48 @@ class PublicPage extends Model
         });
     }
 
+    /**
+     * Newest first; the first is the content as it is now.
+     */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(PublicPageVersion::class)->latest('id');
+    }
+
+    protected function recordVersion(): void
+    {
+        $this->versions()->create(['user_id' => auth()->id(), 'content' => $this->only(self::CONTENT_FIELDS)]);
+
+        $this->versions()->whereNotIn('id', $this->versions()->limit(self::KEEP_VERSIONS)->pluck('id'))->delete();
+    }
+
+    public function restoreAsDraft(PublicPageVersion $version): void
+    {
+        $this->update(['draft' => [
+            ...$this->only(['slug', 'is_published', 'publish_at', 'is_home']),
+            ...Arr::only($version->content, self::CONTENT_FIELDS),
+        ]]);
+    }
+
+    /**
+     * This page as it would be with the draft published. Not for saving.
+     */
+    public function withDraft(): self
+    {
+        return (clone $this)->fill(Arr::only($this->draft ?? [], self::CONTENT_FIELDS));
+    }
+
+    /**
+     * On the website, with a signature its API request passes on. Signed
+     * without the host name: the API can be reached under another one here.
+     */
+    public function previewUrl(): string
+    {
+        $signed = URL::temporarySignedRoute('api.v1.pages.preview', now()->addDay(), ['publicPage' => $this->id], absolute: false);
+
+        return rtrim(config('services.frontend_url'), '/')."/page-preview/{$this->id}?".parse_url($signed, PHP_URL_QUERY);
+    }
+
     public function redirects(): HasMany
     {
         return $this->hasMany(PublicPageRedirect::class);
@@ -90,7 +154,9 @@ class PublicPage extends Model
 
     public function scopePublished(Builder $query): Builder
     {
-        return $query->where('is_published', true);
+        return $query
+            ->where('is_published', true)
+            ->where(fn (Builder $query) => $query->whereNull('publish_at')->orWhere('publish_at', '<=', now()));
     }
 
     /**
@@ -104,11 +170,17 @@ class PublicPage extends Model
 
     /**
      * Links the images in the blocks to this page, so
-     * app:cleanup-unused-media keeps them - see HasMediaAttachments.
+     * app:cleanup-unused-media keeps them - see HasMediaAttachments. Those
+     * of the draft and earlier versions too, or restoring one would bring
+     * back a page with missing images.
      */
     public function syncMediaAttachments(): void
     {
-        $this->syncMediaCollection(self::MEDIA_ATTACHMENTS_COLLECTION, PublicPageBlocks::mediaIds($this->blocks ?? []));
+        $this->syncMediaCollection(self::MEDIA_ATTACHMENTS_COLLECTION, PublicPageBlocks::mediaIds([
+            $this->blocks,
+            $this->draft['blocks'] ?? [],
+            ...$this->versions()->pluck('content')->pluck('blocks'),
+        ]));
     }
 
     /**

@@ -151,9 +151,6 @@ it('links images in every kind of block, so cleanup keeps them', function () {
     ]]);
 
     expect($page->media()->pluck('media.id')->sort()->values()->all())->toBe([$hero->id, $card->id, $embedded->id, $english->id]);
-
-    $page->update(['blocks' => []]);
-    expect($page->media()->count())->toBe(0);
 });
 
 it('lets an admin create a page, unpublished and with an address from its title', function () {

@@ -22,9 +22,22 @@ class PublicPagesTable
                 TextColumn::make('slug')
                     ->label('Address')
                     ->searchable(),
-                IconColumn::make('is_published')
-                    ->label('Published')
-                    ->boolean(),
+                TextColumn::make('status')
+                    ->badge()
+                    ->state(fn (PublicPage $record): string => match (true) {
+                        ! $record->is_published => 'Not published',
+                        (bool) $record->publish_at?->isFuture() => 'From '.$record->publish_at->format('d-m-Y H:i'),
+                        default => 'Published',
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'Not published' => 'gray',
+                        'Published' => 'success',
+                        default => 'warning',
+                    }),
+                IconColumn::make('draft')
+                    ->label('Draft')
+                    ->state(fn (PublicPage $record): bool => $record->draft !== null)
+                    ->icon(fn (bool $state): ?string => $state ? 'heroicon-o-pencil-square' : null),
                 IconColumn::make('is_home')
                     ->label('Home page')
                     ->icon(fn (bool $state): ?string => $state ? 'heroicon-o-home' : null),
